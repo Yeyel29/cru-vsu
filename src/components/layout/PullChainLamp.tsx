@@ -122,21 +122,48 @@ export function PullChainLamp() {
       return;
     }
 
-    const hero = document.getElementById("overview");
-    if (!hero || typeof IntersectionObserver === "undefined") {
-      setHiddenForHero(false);
+    setHiddenForHero(true);
+
+    if (typeof IntersectionObserver === "undefined") {
       return;
     }
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setHiddenForHero(entry.isIntersecting);
-      },
-      { threshold: 0.05 }
-    );
+    let intersectionObserver: IntersectionObserver | null = null;
+    let mutationObserver: MutationObserver | null = null;
 
-    observer.observe(hero);
-    return () => observer.disconnect();
+    const bindHero = (hero: HTMLElement) => {
+      intersectionObserver?.disconnect();
+      intersectionObserver = new IntersectionObserver(
+        ([entry]) => {
+          setHiddenForHero(entry.isIntersecting);
+        },
+        { threshold: 0.08 }
+      );
+      intersectionObserver.observe(hero);
+    };
+
+    const existing = document.getElementById("overview");
+    if (existing) {
+      bindHero(existing);
+    } else if (typeof MutationObserver !== "undefined") {
+      mutationObserver = new MutationObserver(() => {
+        const mounted = document.getElementById("overview");
+        if (mounted) {
+          mutationObserver?.disconnect();
+          mutationObserver = null;
+          bindHero(mounted);
+        }
+      });
+      mutationObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+      });
+    }
+
+    return () => {
+      intersectionObserver?.disconnect();
+      mutationObserver?.disconnect();
+    };
   }, [pathname]);
 
   useEffect(() => {
