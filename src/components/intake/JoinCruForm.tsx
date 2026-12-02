@@ -52,7 +52,7 @@ export function JoinCruForm() {
     return (
       <div className="rounded-[24px] border border-cru-gold/50 bg-cru-gold-soft/50 p-8 dark:bg-cru-gold/10 text-center md:p-10">
         <div className="mx-auto grid size-14 place-items-center rounded-full bg-cru-gold text-cru-charcoal shadow-xs">
-          <CheckCircle2 className="size-7" />
+          <CheckCircle2 className="size-7" aria-hidden="true" />
         </div>
         <h3 className="mt-4 text-xl font-semibold text-cru-charcoal dark:text-cru-ink">
           Request Received!
@@ -66,7 +66,7 @@ export function JoinCruForm() {
             setInterest("");
             setStatus({ type: "idle" });
           }}
-          className="mt-6 inline-flex h-10 items-center rounded-full border border-neutral-900/10 bg-white px-5 text-xs font-semibold text-cru-charcoal transition-colors hover:border-cru-gold dark:border-white/10 dark:bg-white/10 dark:text-cru-ink"
+          className="mt-6 inline-flex h-11 items-center rounded-full border border-neutral-900/10 bg-white px-5 text-xs font-semibold text-cru-charcoal transition-colors hover:border-cru-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cru-charcoal dark:border-white/10 dark:bg-white/10 dark:text-cru-ink dark:focus-visible:outline-cru-ink"
         >
           Submit Another Request
         </button>
@@ -77,8 +77,11 @@ export function JoinCruForm() {
   return (
     <form action={handleSubmit} className="space-y-5">
       {status.type === "error" && status.message && (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-300">
-          <AlertCircle className="size-4 shrink-0" />
+        <div
+          role="alert"
+          className="flex items-center gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-300"
+        >
+          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
           <span>{status.message}</span>
         </div>
       )}
@@ -89,7 +92,7 @@ export function JoinCruForm() {
             htmlFor="join-fullName"
             className="mb-1.5 block text-xs font-medium text-cru-charcoal dark:text-cru-ink"
           >
-            Full Name <span className="text-cru-gold-hover dark:text-cru-gold">*</span>
+            Full Name <span className="text-cru-gold-text dark:text-cru-gold">*</span>
           </label>
           <input
             id="join-fullName"
@@ -97,7 +100,7 @@ export function JoinCruForm() {
             type="text"
             required
             placeholder="Your full name"
-            className="h-11 w-full rounded-2xl border border-neutral-900/[0.09] bg-white px-4 text-sm text-cru-charcoal placeholder:text-cru-muted/60 focus:border-cru-gold focus:outline-none dark:border-white/10 dark:bg-cru-night dark:text-cru-ink dark:placeholder:text-cru-ink-muted/70"
+            className="h-11 w-full rounded-2xl border border-neutral-900/[0.09] bg-white px-4 text-sm text-cru-charcoal placeholder:text-cru-muted focus-visible:border-cru-gold-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cru-gold-text dark:border-white/10 dark:bg-cru-night dark:text-cru-ink dark:placeholder:text-cru-ink-muted dark:focus-visible:border-cru-gold dark:focus-visible:outline-cru-gold"
           />
         </div>
 
@@ -106,7 +109,7 @@ export function JoinCruForm() {
             htmlFor="join-email"
             className="mb-1.5 block text-xs font-medium text-cru-charcoal dark:text-cru-ink"
           >
-            Email Address <span className="text-cru-gold-hover dark:text-cru-gold">*</span>
+            Email Address <span className="text-cru-gold-text dark:text-cru-gold">*</span>
           </label>
           <input
             id="join-email"
@@ -114,7 +117,7 @@ export function JoinCruForm() {
             type="email"
             required
             placeholder="you@vsu.edu.ph"
-            className="h-11 w-full rounded-2xl border border-neutral-900/[0.09] bg-white px-4 text-sm text-cru-charcoal placeholder:text-cru-muted/60 focus:border-cru-gold focus:outline-none dark:border-white/10 dark:bg-cru-night dark:text-cru-ink dark:placeholder:text-cru-ink-muted/70"
+            className="h-11 w-full rounded-2xl border border-neutral-900/[0.09] bg-white px-4 text-sm text-cru-charcoal placeholder:text-cru-muted focus-visible:border-cru-gold-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cru-gold-text dark:border-white/10 dark:bg-cru-night dark:text-cru-ink dark:placeholder:text-cru-ink-muted dark:focus-visible:border-cru-gold dark:focus-visible:outline-cru-gold"
           />
         </div>
       </div>
@@ -132,7 +135,7 @@ export function JoinCruForm() {
             name="collegeCourseYear"
             type="text"
             placeholder="e.g., BS Agriculture, 2nd Year"
-            className="h-11 w-full rounded-2xl border border-neutral-900/[0.09] bg-white px-4 text-sm text-cru-charcoal placeholder:text-cru-muted/60 focus:border-cru-gold focus:outline-none dark:border-white/10 dark:bg-cru-night dark:text-cru-ink dark:placeholder:text-cru-ink-muted/70"
+            className="h-11 w-full rounded-2xl border border-neutral-900/[0.09] bg-white px-4 text-sm text-cru-charcoal placeholder:text-cru-muted focus-visible:border-cru-gold-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cru-gold-text dark:border-white/10 dark:bg-cru-night dark:text-cru-ink dark:placeholder:text-cru-ink-muted dark:focus-visible:border-cru-gold dark:focus-visible:outline-cru-gold"
           />
         </div>
 
@@ -149,7 +152,7 @@ export function JoinCruForm() {
             name="phone"
             type="text"
             placeholder="Mobile number or Messenger link"
-            className="h-11 w-full rounded-2xl border border-neutral-900/[0.09] bg-white px-4 text-sm text-cru-charcoal placeholder:text-cru-muted/60 focus:border-cru-gold focus:outline-none dark:border-white/10 dark:bg-cru-night dark:text-cru-ink dark:placeholder:text-cru-ink-muted/70"
+            className="h-11 w-full rounded-2xl border border-neutral-900/[0.09] bg-white px-4 text-sm text-cru-charcoal placeholder:text-cru-muted focus-visible:border-cru-gold-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cru-gold-text dark:border-white/10 dark:bg-cru-night dark:text-cru-ink dark:placeholder:text-cru-ink-muted dark:focus-visible:border-cru-gold dark:focus-visible:outline-cru-gold"
           />
         </div>
       </div>
@@ -163,13 +166,14 @@ export function JoinCruForm() {
         </label>
 
         {/* Quick-select interest chips */}
-        <div className="mb-2.5 flex flex-wrap gap-1.5">
+        <div className="mb-2.5 flex flex-wrap gap-2">
           {QUICK_INTERESTS.map((chip) => (
             <button
               key={chip}
               type="button"
+              aria-pressed={interest === chip}
               onClick={() => setInterest(chip)}
-              className="rounded-full border border-neutral-900/[0.08] bg-white px-3 py-1 text-[11px] text-cru-muted transition-colors hover:border-cru-gold hover:text-cru-charcoal dark:border-white/10 dark:bg-white/10 dark:text-cru-ink-muted dark:hover:text-cru-ink"
+              className="min-h-[44px] rounded-full border border-neutral-900/[0.08] bg-white px-3.5 py-2 text-[11px] text-cru-muted transition-colors hover:border-cru-gold hover:text-cru-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cru-charcoal aria-pressed:border-cru-gold-text aria-pressed:bg-cru-gold-soft aria-pressed:text-cru-charcoal dark:border-white/10 dark:bg-white/10 dark:text-cru-ink-muted dark:hover:text-cru-ink dark:focus-visible:outline-cru-ink dark:aria-pressed:border-cru-gold dark:aria-pressed:bg-cru-gold/15 dark:aria-pressed:text-cru-ink md:min-h-0 md:px-3 md:py-1.5"
             >
               + {chip}
             </button>
@@ -183,20 +187,20 @@ export function JoinCruForm() {
           value={interest}
           onChange={(e) => setInterest(e.target.value)}
           placeholder="Share how we can pray for you or help you get connected (Action Group, mentorship, or questions about faith)..."
-          className="w-full rounded-2xl border border-neutral-900/[0.09] bg-white p-4 text-sm text-cru-charcoal placeholder:text-cru-muted/60 focus:border-cru-gold focus:outline-none dark:border-white/10 dark:bg-cru-night dark:text-cru-ink dark:placeholder:text-cru-ink-muted/70"
+          className="w-full rounded-2xl border border-neutral-900/[0.09] bg-white p-4 text-sm text-cru-charcoal placeholder:text-cru-muted focus-visible:border-cru-gold-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cru-gold-text dark:border-white/10 dark:bg-cru-night dark:text-cru-ink dark:placeholder:text-cru-ink-muted dark:focus-visible:border-cru-gold dark:focus-visible:outline-cru-gold"
         />
       </div>
 
       <button
         type="submit"
         disabled={isPending}
-        className="inline-flex h-12 items-center gap-3 rounded-full bg-cru-gold p-1.5 pr-6 text-sm font-semibold text-cru-charcoal shadow-sm transition-colors hover:bg-cru-gold-hover disabled:opacity-60"
+        className="inline-flex h-12 items-center gap-3 rounded-full bg-cru-gold p-1.5 pr-6 text-sm font-semibold text-cru-charcoal shadow-sm transition-colors hover:bg-cru-gold-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cru-charcoal disabled:opacity-60 dark:focus-visible:outline-cru-ink"
       >
         <span className="grid size-9 place-items-center rounded-full bg-white text-cru-charcoal">
           {isPending ? (
-            <Loader2 className="size-4 animate-spin" />
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
           ) : (
-            <UserPlus className="size-4" />
+            <UserPlus className="size-4" aria-hidden="true" />
           )}
         </span>
         <span>{isPending ? "Sending Request..." : "Connect with Cru VSU"}</span>
