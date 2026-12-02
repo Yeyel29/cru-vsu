@@ -129,7 +129,7 @@ export function PullChainLamp() {
     }
 
     let intersectionObserver: IntersectionObserver | null = null;
-    let mutationObserver: MutationObserver | null = null;
+    let rafId = 0;
 
     const bindHero = (hero: HTMLElement) => {
       intersectionObserver?.disconnect();
@@ -142,27 +142,24 @@ export function PullChainLamp() {
       intersectionObserver.observe(hero);
     };
 
-    const existing = document.getElementById("overview");
-    if (existing) {
-      bindHero(existing);
-    } else if (typeof MutationObserver !== "undefined") {
-      mutationObserver = new MutationObserver(() => {
-        const mounted = document.getElementById("overview");
-        if (mounted) {
-          mutationObserver?.disconnect();
-          mutationObserver = null;
-          bindHero(mounted);
-        }
-      });
-      mutationObserver.observe(document.body, {
-        childList: true,
-        subtree: true,
-      });
-    }
+    const tryBind = (attemptsLeft: number) => {
+      const hero = document.getElementById("overview");
+      if (hero) {
+        bindHero(hero);
+        return;
+      }
+      if (attemptsLeft > 0) {
+        rafId = requestAnimationFrame(() => tryBind(attemptsLeft - 1));
+      } else {
+        setHiddenForHero(false);
+      }
+    };
+
+    tryBind(10);
 
     return () => {
       intersectionObserver?.disconnect();
-      mutationObserver?.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
     };
   }, [pathname]);
 
