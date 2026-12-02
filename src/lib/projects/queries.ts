@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/server";
 import type { MinistryProject } from "@/types/database";
 
 const FALLBACK_PROJECTS: MinistryProject[] = [
@@ -57,7 +57,7 @@ const FALLBACK_PROJECTS: MinistryProject[] = [
  */
 export async function fetchActiveProjects(): Promise<MinistryProject[]> {
   try {
-    const supabase = await createClient();
+    const supabase = createPublicClient();
     if (!supabase) return FALLBACK_PROJECTS;
 
     const { data, error } = await supabase

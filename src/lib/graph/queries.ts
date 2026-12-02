@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/server";
 import {
   FALLBACK_PROFILES,
   transformProfilesToGraph,
@@ -10,7 +10,7 @@ import type { DiscipleshipGraphData, Profile } from "@/types/database";
  */
 export async function fetchDiscipleshipGraphData(): Promise<DiscipleshipGraphData> {
   try {
-    const supabase = await createClient();
+    const supabase = createPublicClient();
     if (!supabase) {
       return transformProfilesToGraph(FALLBACK_PROFILES);
     }
