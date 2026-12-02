@@ -1,7 +1,67 @@
 "use client";
 
-import Image from "next/image";
+import { getImageProps } from "next/image";
+import { useEffect, useState } from "react";
 import { useTheme } from "@/components/theme/useTheme";
+
+const HERO_ALT =
+  "Hand-drawn ink and watercolor illustration of four Cru VSU students by the seaside, two sitting on a bench and two seated nearby on the sand with an acoustic guitar and a Bible, looking out over the calm sea toward distant hills";
+
+function HeroPicture({
+  desktopSrc,
+  mobileSrc,
+  alt,
+  ariaHidden,
+  className,
+  fetchPriority,
+}: {
+  desktopSrc: string;
+  mobileSrc: string;
+  alt: string;
+  ariaHidden?: boolean;
+  className: string;
+  fetchPriority?: "high" | "low" | "auto";
+}) {
+  const {
+    props: { srcSet: desktopSrcSet, sizes: desktopSizes },
+  } = getImageProps({
+    src: desktopSrc,
+    alt,
+    fill: true,
+    sizes: "(max-width: 1023px) 100vw, 68vw",
+    quality: 85,
+  });
+
+  const {
+    props: { srcSet: mobileSrcSet, sizes: mobileSizes, ...mobileImgProps },
+  } = getImageProps({
+    src: mobileSrc,
+    alt,
+    fill: true,
+    sizes: "100vw",
+    quality: 85,
+  });
+
+  return (
+    <picture>
+      <source
+        media="(min-width: 768px)"
+        srcSet={desktopSrcSet}
+        sizes={desktopSizes}
+      />
+      <img
+        {...mobileImgProps}
+        srcSet={mobileSrcSet}
+        sizes={mobileSizes}
+        alt={alt}
+        aria-hidden={ariaHidden}
+        decoding="async"
+        fetchPriority={fetchPriority}
+        className={className}
+      />
+    </picture>
+  );
+}
 
 /** Sketched sun ray coordinates [x1, y1, x2, y2] around center (50, 50). */
 const SUN_RAYS: ReadonlyArray<readonly [number, number, number, number]> = [
@@ -104,43 +164,33 @@ function SunMoonGlyph() {
  *   with a tappable 56x56 Sun/Moon theme switch in the cleared upper-right sky.
  * - Tablet & Desktop (md+): 4:3 landscape artwork (`hero-seaside-*`) bleeding full-height on lg+,
  *   with the interactive Sun/Moon in the upper-right sky and Proverbs 27:17 centered in the open sky.
+ * Uses `<picture>` via `getImageProps` so only the matching viewport + active theme image loads eagerly.
  */
 export function SeasideHeroScene() {
   const { theme, toggleTheme } = useTheme();
+  const [hydrated, setHydrated] = useState(false);
+  const [preloadAlternate, setPreloadAlternate] = useState(false);
+
+  useEffect(() => {
+    setHydrated(true);
+    const timer = window.setTimeout(() => setPreloadAlternate(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const isLight = theme === "light";
   const switchLabel = isLight ? "Switch to dark mode" : "Switch to light mode";
   const switchTitle = isLight
     ? "Click the sun for night mode"
     : "Click the moon for daylight mode";
 
+  const showLightPicture = !hydrated || isLight || preloadAlternate;
+  const showDarkPicture = hydrated && (!isLight || preloadAlternate);
+  const warmAlternate = () => {
+    if (!preloadAlternate) setPreloadAlternate(true);
+  };
+
   return (
     <>
-      {/* MOBILE PORTRAIT SCENE (< md) */}
-      <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden select-none md:hidden">
-        <Image
-          src="/images/hero-mobile-lightmode.jpg"
-          alt="Hand-drawn ink and watercolor illustration of four Cru VSU students by the seaside, two sitting on a bench and two seated nearby on the sand with an acoustic guitar and a Bible, looking out over the calm sea toward distant hills"
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover object-bottom mix-blend-multiply opacity-100 transition-opacity duration-500 dark:opacity-0"
-        />
-        <Image
-          src="/images/hero-mobile-darkmode.jpg"
-          alt=""
-          aria-hidden="true"
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover object-bottom opacity-0 transition-opacity duration-500 dark:opacity-100"
-        />
-        {/* Soft bottom feather in dark mode */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white/75 to-transparent dark:from-cru-night dark:via-cru-night/40"
-        />
-      </div>
-
       {/* Mobile tappable Sun/Moon switch (z-30 so it sits cleanly above the hero copy wrapper) */}
       <button
         type="button"
@@ -149,37 +199,39 @@ export function SeasideHeroScene() {
         aria-label={switchLabel}
         title={switchTitle}
         onClick={toggleTheme}
+        onPointerEnter={warmAlternate}
+        onFocus={warmAlternate}
         className="group absolute top-[84px] right-4 z-30 grid size-14 place-items-center rounded-full transition-transform duration-300 ease-out hover:scale-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cru-charcoal md:hidden dark:focus-visible:outline-cru-gold"
       >
         <SunMoonGlyph />
       </button>
 
-      {/* TABLET & DESKTOP LANDSCAPE SCENE (md+) */}
-      <div className="hidden overflow-hidden select-none md:relative md:z-[5] md:mt-4 md:block md:w-full lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:h-full lg:w-[62%] lg:[mask-image:linear-gradient(to_right,transparent_0%,black_18%,black_100%)] lg:[-webkit-mask-image:linear-gradient(to_right,transparent_0%,black_18%,black_100%)] xl:w-[60%]">
-        {/* Strictly 4:3 inner stage anchored right-bottom so Sun/Moon & Proverbs 27:17 never drift */}
-        <div className="relative aspect-[4/3] w-full lg:absolute lg:right-0 lg:bottom-0 lg:h-[max(100%,calc(62vw*0.75))] lg:w-auto xl:h-[max(100%,calc(60vw*0.75))]">
-          {/* Daylight ink-and-watercolor seaside painting */}
-          <Image
-            src="/images/hero-seaside-lightmode.jpg"
-            alt="Hand-drawn ink and watercolor illustration of four Cru VSU students by the seaside, two sitting on a bench and two seated nearby on the sand with an acoustic guitar and a Bible, looking out over the calm sea toward distant hills"
-            fill
-            priority
-            sizes="(max-width: 1023px) 100vw, 68vw"
-            className="pointer-events-none object-cover mix-blend-multiply opacity-100 transition-opacity duration-500 dark:opacity-0"
-          />
+      {/* UNIFIED VIEWPORT-MATCHED HERO SCENE (< md full-bleed portrait, md+ 4:3 stage) */}
+      <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden select-none md:relative md:inset-auto md:mt-4 md:w-full lg:absolute lg:inset-y-0 lg:right-0 lg:left-auto lg:mt-0 lg:h-full lg:w-[62%] lg:[mask-image:linear-gradient(to_right,transparent_0%,black_18%,black_100%)] lg:[-webkit-mask-image:linear-gradient(to_right,transparent_0%,black_18%,black_100%)] xl:w-[60%]">
+        {/* Mobile bottom-anchored full-bleed, md+ strictly 4:3 stage anchored right-bottom so Sun/Moon & Proverbs 27:17 never drift */}
+        <div className="relative size-full md:aspect-[4/3] md:h-auto md:w-full lg:absolute lg:right-0 lg:bottom-0 lg:h-[max(100%,calc(62vw*0.75))] lg:w-auto xl:h-[max(100%,calc(60vw*0.75))]">
+          {showLightPicture && (
+            <HeroPicture
+              desktopSrc="/images/hero-seaside-lightmode.jpg"
+              mobileSrc="/images/hero-mobile-lightmode.jpg"
+              alt={HERO_ALT}
+              fetchPriority={isLight ? "high" : "low"}
+              className="pointer-events-none object-cover object-bottom mix-blend-multiply opacity-100 transition-opacity duration-500 md:object-center dark:opacity-0"
+            />
+          )}
 
-          {/* Dedicated moonlit night-sketchbook seaside painting */}
-          <Image
-            src="/images/hero-seaside-darkmode.jpg"
-            alt=""
-            aria-hidden="true"
-            fill
-            priority
-            sizes="(max-width: 1023px) 100vw, 68vw"
-            className="pointer-events-none object-cover opacity-0 transition-opacity duration-500 dark:opacity-100"
-          />
+          {showDarkPicture && (
+            <HeroPicture
+              desktopSrc="/images/hero-seaside-darkmode.jpg"
+              mobileSrc="/images/hero-mobile-darkmode.jpg"
+              alt=""
+              ariaHidden
+              fetchPriority={!isLight ? "high" : "low"}
+              className="pointer-events-none object-cover object-bottom opacity-0 transition-opacity duration-500 md:object-center dark:opacity-100"
+            />
+          )}
 
-          {/* Interactive Sun/Moon theme switch in the upper-right sky pocket */}
+          {/* Interactive Sun/Moon theme switch in the upper-right sky pocket (md+) */}
           <button
             type="button"
             role="switch"
@@ -187,7 +239,9 @@ export function SeasideHeroScene() {
             aria-label={switchLabel}
             title={switchTitle}
             onClick={toggleTheme}
-            className="group absolute top-[17.5%] left-[73.5%] z-20 grid size-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full transition-transform duration-300 ease-out hover:scale-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cru-charcoal lg:size-28 dark:focus-visible:outline-cru-gold"
+            onPointerEnter={warmAlternate}
+            onFocus={warmAlternate}
+            className="pointer-events-auto group absolute top-[17.5%] left-[73.5%] z-20 hidden size-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full transition-transform duration-300 ease-out hover:scale-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cru-charcoal md:grid lg:size-28 dark:focus-visible:outline-cru-gold"
           >
             <SunMoonGlyph />
           </button>
@@ -206,13 +260,13 @@ export function SeasideHeroScene() {
         {/* Soft dark-mode top fade so the night sky blends cleanly at the viewport edge */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 z-10 hidden h-12 bg-gradient-to-b from-cru-night/70 via-cru-night/25 to-transparent dark:block"
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 hidden h-12 bg-gradient-to-b from-cru-night/70 via-cru-night/25 to-transparent md:dark:block"
         />
 
         {/* Soft bottom feather so dark-mode shore blends into the section divider */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-gradient-to-t from-white/90 via-white/30 to-transparent dark:from-cru-night dark:via-cru-night/45"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-8 bg-gradient-to-t from-white/75 to-transparent md:h-10 md:from-white/90 md:via-white/30 dark:from-cru-night dark:via-cru-night/40 md:dark:via-cru-night/45"
         />
       </div>
     </>

@@ -42,7 +42,7 @@ export function HeroLanding() {
       <WeatherBackdrop />
 
       {/* Left editorial typography column (pointer-events-none on full-width wrapper so right-side Sun/Moon stays clickable) */}
-      <div className="pointer-events-none relative z-20 mx-auto w-full max-w-[1480px] px-5 pt-[108px] pb-[44svh] sm:px-8 md:px-12 md:pt-28 md:pb-6 lg:py-24 lg:pl-20 lg:pr-12 xl:max-w-[1600px] xl:pl-24">
+      <div className="pointer-events-none relative z-20 mx-auto w-full max-w-[1480px] px-5 pt-[92px] pb-[34svh] min-[380px]:pt-[104px] min-[380px]:pb-[40svh] sm:px-8 md:px-12 md:pt-28 md:pb-6 lg:py-24 lg:pl-20 lg:pr-12 xl:max-w-[1600px] xl:pl-24">
         <div className="pointer-events-auto max-w-lg rounded-3xl max-md:bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.82)_0%,rgba(255,255,255,0.45)_62%,transparent_100%)] max-md:py-2 lg:max-w-[540px] xl:max-w-[590px] dark:max-md:bg-[radial-gradient(ellipse_at_center,rgba(12,12,14,0.68)_0%,rgba(12,12,14,0.36)_65%,transparent_100%)]">
           <p className="mb-3 pr-16 text-xs font-semibold tracking-wide text-cru-gold-text md:mb-4 md:pr-0 lg:text-sm dark:text-cru-gold">
             Cru · Visayas State University
