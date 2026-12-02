@@ -15,7 +15,7 @@ import { JoinCruForm } from "@/components/intake/JoinCruForm";
 import { fetchDiscipleshipGraphData } from "@/lib/graph/queries";
 import { fetchActiveProjects } from "@/lib/projects/queries";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 const HOME_SECTIONS: RailSection[] = [
   { id: "overview", label: "Overview" },
