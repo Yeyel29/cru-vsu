@@ -19,16 +19,18 @@ export default async function MyTreePage() {
     redirect("/dashboard");
   }
 
-  const { data: allProfiles } = await supabase
-    .from("profiles")
-    .select(
-      "id, full_name, avatar_url, college_program, testimony, favorite_verse, role, discipler_id, generation_depth, is_root_jesus, created_at, updated_at"
-    )
-    .order("generation_depth", { ascending: true });
+  const { data: subtreeRows, error: subtreeError } = await supabase.rpc(
+    "get_personal_subtree",
+    { p_root_id: typedProfile.id }
+  );
+
+  if (subtreeError) {
+    console.error("get_personal_subtree error:", subtreeError);
+  }
 
   const subtreeData = extractPersonalSubtree(
     typedProfile.id,
-    (allProfiles as Profile[]) ?? [typedProfile]
+    (subtreeRows as Profile[] | null) ?? [typedProfile]
   );
 
   const downlineCount = Math.max(0, subtreeData.nodes.length - 1);

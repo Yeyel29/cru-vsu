@@ -21,50 +21,84 @@ import type {
 
 export const dynamic = "force-dynamic";
 
+const ADMIN_QUEUE_LIMIT = 200;
+
 export default async function AdminPage() {
   const { supabase, user, adminProfile } = await requireAdmin();
   if (!supabase || !user) redirect("/auth/login");
   if (!adminProfile) redirect("/dashboard");
 
-  const [appsRes, mentorRes, inqRes, projRes, profilesRes, donationsRes, channelsRes] =
+  const [appsRes, mentorRes, inqRes, projRes, disciplersRes, donationsRes, channelsRes] =
     await Promise.all([
       supabase
         .from("discipler_applications")
-        .select("*")
-        .order("created_at", { ascending: false }),
+        .select("*", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .limit(ADMIN_QUEUE_LIMIT),
       supabase
         .from("mentorship_requests")
-        .select("*")
-        .order("created_at", { ascending: false }),
+        .select("*", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .limit(ADMIN_QUEUE_LIMIT),
       supabase
         .from("join_inquiries")
-        .select("*")
-        .order("created_at", { ascending: false }),
+        .select("*", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .limit(ADMIN_QUEUE_LIMIT),
       supabase
         .from("ministry_projects")
         .select("*")
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: false })
+        .limit(ADMIN_QUEUE_LIMIT),
       supabase
         .from("profiles")
         .select("id, full_name, college_program, role, generation_depth")
-        .order("generation_depth", { ascending: true }),
+        .in("role", ["discipler", "admin"])
+        .order("generation_depth", { ascending: true })
+        .limit(500),
       supabase
         .from("donations")
-        .select("*")
-        .order("created_at", { ascending: false }),
+        .select("*", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .limit(ADMIN_QUEUE_LIMIT),
       supabase
         .from("giving_channels")
         .select("*")
         .order("display_order", { ascending: true })
-        .order("created_at", { ascending: true }),
+        .order("created_at", { ascending: true })
+        .limit(ADMIN_QUEUE_LIMIT),
     ]);
 
-  const allProfiles = (profilesRes.data as Profile[]) ?? [];
-  const profileMap = new Map(allProfiles.map((p) => [p.id, p]));
+  const rawApplications = (appsRes.data as DisciplerApplication[]) ?? [];
+  const rawMentorships = (mentorRes.data as MentorshipRequest[]) ?? [];
+  const rawDonations = (donationsRes.data as Donation[]) ?? [];
 
-  const applications: EnrichedApplication[] = (
-    (appsRes.data as DisciplerApplication[]) ?? []
-  ).map((app) => {
+  // Fetch only the profiles referenced by the loaded queues (avoids full-table scan & 1,000-row truncation)
+  const referencedIds = Array.from(
+    new Set([
+      ...rawApplications.map((a) => a.applicant_id),
+      ...rawMentorships.map((m) => m.requester_id),
+      ...rawDonations.flatMap((d) =>
+        d.recipient_profile_id ? [d.recipient_profile_id] : []
+      ),
+    ])
+  );
+
+  const referencedProfilesRes =
+    referencedIds.length > 0
+      ? await supabase
+          .from("profiles")
+          .select("id, full_name, college_program, role, generation_depth")
+          .in("id", referencedIds)
+      : { data: [] };
+
+  const disciplers = (disciplersRes.data as Profile[]) ?? [];
+  const referencedProfiles = (referencedProfilesRes.data as Profile[]) ?? [];
+  const profileMap = new Map<string, Profile>(
+    [...disciplers, ...referencedProfiles].map((p) => [p.id, p])
+  );
+
+  const applications: EnrichedApplication[] = rawApplications.map((app) => {
     const p = profileMap.get(app.applicant_id);
     return {
       ...app,
@@ -73,9 +107,7 @@ export default async function AdminPage() {
     };
   });
 
-  const mentorships: EnrichedMentorship[] = (
-    (mentorRes.data as MentorshipRequest[]) ?? []
-  ).map((req) => {
+  const mentorships: EnrichedMentorship[] = rawMentorships.map((req) => {
     const p = profileMap.get(req.requester_id);
     return {
       ...req,
@@ -84,13 +116,7 @@ export default async function AdminPage() {
     };
   });
 
-  const disciplers = allProfiles.filter(
-    (p) => p.role === "discipler" || p.role === "admin"
-  );
-
-  const donations: EnrichedDonation[] = (
-    (donationsRes.data as Donation[]) ?? []
-  ).map((d) => {
+  const donations: EnrichedDonation[] = rawDonations.map((d) => {
     const recipientProfile = d.recipient_profile_id
       ? profileMap.get(d.recipient_profile_id)
       : null;
@@ -107,6 +133,12 @@ export default async function AdminPage() {
   });
 
   const givingChannels = (channelsRes.data as GivingChannel[]) ?? [];
+  const queueTotals = {
+    applications: appsRes.count ?? applications.length,
+    mentorships: mentorRes.count ?? mentorships.length,
+    inquiries: inqRes.count ?? ((inqRes.data as JoinInquiry[]) ?? []).length,
+    donations: donationsRes.count ?? donations.length,
+  };
 
   return (
     <main className="min-h-screen bg-white pt-32 pb-20 dark:bg-cru-night">
@@ -141,6 +173,7 @@ export default async function AdminPage() {
           disciplers={disciplers}
           donations={donations}
           givingChannels={givingChannels}
+          queueTotals={queueTotals}
         />
       </DraftingContainer>
     </main>

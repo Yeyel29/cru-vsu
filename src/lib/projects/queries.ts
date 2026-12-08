@@ -56,22 +56,25 @@ const FALLBACK_PROJECTS: MinistryProject[] = [
  * Fetches active campus ministry projects from Supabase.
  */
 export async function fetchActiveProjects(): Promise<MinistryProject[]> {
-  try {
-    const supabase = createPublicClient();
-    if (!supabase) return FALLBACK_PROJECTS;
+  const supabase = createPublicClient();
+  if (!supabase) return FALLBACK_PROJECTS;
 
+  try {
     const { data, error } = await supabase
       .from("ministry_projects")
       .select("*")
       .eq("is_active", true)
-      .order("created_at", { ascending: true });
+      .order("created_at", { ascending: true })
+      .limit(100);
 
-    if (error || !data || data.length === 0) {
-      return FALLBACK_PROJECTS;
+    if (error) {
+      console.error("fetchActiveProjects error:", error);
+      return [];
     }
 
-    return data as MinistryProject[];
-  } catch {
-    return FALLBACK_PROJECTS;
+    return (data as MinistryProject[] | null) ?? [];
+  } catch (err) {
+    console.error("fetchActiveProjects exception:", err);
+    return [];
   }
 }

@@ -64,6 +64,12 @@ interface AdminConsoleClientProps {
   disciplers: Profile[];
   donations: EnrichedDonation[];
   givingChannels: GivingChannel[];
+  queueTotals?: {
+    applications: number;
+    mentorships: number;
+    inquiries: number;
+    donations: number;
+  };
 }
 
 type TabKey =
@@ -124,6 +130,7 @@ export function AdminConsoleClient({
   disciplers,
   donations,
   givingChannels,
+  queueTotals,
 }: AdminConsoleClientProps) {
   const [activeTab, setActiveTab] = useState<TabKey>("applications");
   const [isPending, startTransition] = useTransition();
@@ -376,7 +383,11 @@ export function AdminConsoleClient({
                   Discipler Approvals
                 </h2>
                 <span className="font-mono text-xs tabular-nums text-cru-muted dark:text-cru-ink-muted">
-                  {pendingAppsCount} pending · {applications.length} total
+                  {pendingAppsCount} pending · {applications.length}
+                  {queueTotals && queueTotals.applications > applications.length
+                    ? ` of ${queueTotals.applications}`
+                    : ""}{" "}
+                  total
                 </span>
               </div>
 
@@ -475,7 +486,11 @@ export function AdminConsoleClient({
                   Mentorship Pairing
                 </h2>
                 <span className="font-mono text-xs tabular-nums text-cru-muted dark:text-cru-ink-muted">
-                  {pendingMentorshipCount} pending · {mentorships.length} total
+                  {pendingMentorshipCount} pending · {mentorships.length}
+                  {queueTotals && queueTotals.mentorships > mentorships.length
+                    ? ` of ${queueTotals.mentorships}`
+                    : ""}{" "}
+                  total
                 </span>
               </div>
 
@@ -574,7 +589,11 @@ export function AdminConsoleClient({
                   Join Cru Inquiries
                 </h2>
                 <span className="font-mono text-xs tabular-nums text-cru-muted dark:text-cru-ink-muted">
-                  {pendingInquiriesCount} pending · {inquiries.length} total
+                  {pendingInquiriesCount} pending · {inquiries.length}
+                  {queueTotals && queueTotals.inquiries > inquiries.length
+                    ? ` of ${queueTotals.inquiries}`
+                    : ""}{" "}
+                  total
                 </span>
               </div>
 
@@ -652,6 +671,11 @@ export function AdminConsoleClient({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-base font-semibold text-cru-charcoal dark:text-cru-ink">
                   Donations Ledger
+                  {queueTotals && queueTotals.donations > donations.length && (
+                    <span className="ml-2 font-mono text-xs font-normal text-cru-muted dark:text-cru-ink-muted">
+                      (latest {donations.length} of {queueTotals.donations})
+                    </span>
+                  )}
                 </h2>
 
                 <div className="flex flex-wrap items-center gap-2">
