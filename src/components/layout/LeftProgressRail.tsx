@@ -26,6 +26,7 @@ function getScaleForDistance(distance: number): number {
 export function LeftProgressRail({ sections }: LeftProgressRailProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
 
   useEffect(() => {
     if (sections.length === 0) return;
@@ -43,12 +44,29 @@ export function LeftProgressRail({ sections }: LeftProgressRailProps) {
       setActiveIndex(currentIdx);
     };
 
+    let rafId = 0;
+    const onScroll = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        handleScroll();
+      });
+    };
+
     handleScroll();
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, [sections]);
 
-  const waveCenter = hoveredIndex !== null ? hoveredIndex : activeIndex;
+  const waveCenter =
+    hoveredIndex !== null
+      ? hoveredIndex
+      : focusedIndex !== null
+      ? focusedIndex
+      : activeIndex;
 
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
@@ -71,6 +89,8 @@ export function LeftProgressRail({ sections }: LeftProgressRailProps) {
         {sections.map((section, idx) => {
           const isActive = idx === activeIndex;
           const isHovered = idx === hoveredIndex;
+          const isFocused = idx === focusedIndex;
+          const showLabel = isHovered || isFocused;
           const distance = Math.abs(idx - waveCenter);
           const scaleX = getScaleForDistance(distance);
 
@@ -80,24 +100,26 @@ export function LeftProgressRail({ sections }: LeftProgressRailProps) {
               type="button"
               onClick={() => scrollToSection(section.id)}
               onMouseEnter={() => setHoveredIndex(idx)}
+              onFocus={() => setFocusedIndex(idx)}
+              onBlur={() => setFocusedIndex((prev) => (prev === idx ? null : prev))}
               aria-current={isActive ? "step" : undefined}
               aria-label={`Jump to ${section.label}`}
-              className="group relative flex h-6 w-12 cursor-pointer items-center focus:outline-none"
+              className="group relative flex h-6 w-12 cursor-pointer items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cru-charcoal dark:focus-visible:outline-cru-ink"
             >
               <span
                 className={cn(
                   "block h-0.5 w-12 origin-left rounded-full transition-all duration-200 ease-out",
                   isActive
                     ? "bg-cru-gold-hover"
-                    : isHovered
+                    : showLabel
                     ? "bg-cru-charcoal dark:bg-cru-ink"
                     : "bg-neutral-900/20 dark:bg-white/25"
                 )}
                 style={{ transform: `scaleX(${scaleX})` }}
               />
 
-              {/* Floating frosted pill label on hover */}
-              {isHovered && (
+              {/* Floating frosted pill label on hover or keyboard focus */}
+              {showLabel && (
                 <span className="pointer-events-none absolute left-14 whitespace-nowrap rounded-full border border-neutral-900/10 bg-white/95 px-3 py-1 text-xs font-medium text-cru-charcoal shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-cru-night-surface/95 dark:text-cru-ink">
                   {section.label}
                 </span>

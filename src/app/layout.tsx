@@ -27,9 +27,17 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="flex min-h-screen flex-col overflow-x-clip bg-white font-sans text-cru-charcoal antialiased dark:bg-cru-night dark:text-cru-ink">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-cru-gold focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-cru-charcoal focus:shadow-lg focus:outline-2 focus:outline-offset-2 focus:outline-cru-charcoal dark:focus:outline-cru-ink"
+        >
+          Skip to main content
+        </a>
         <GlassNavbar />
         <PullChainLamp />
-        <div className="flex-1">{children}</div>
+        <div id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+          {children}
+        </div>
         <SiteFooter />
       </body>
     </html>

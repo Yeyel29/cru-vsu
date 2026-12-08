@@ -133,9 +133,163 @@
   opacity: 0;
 }
 
+/*
+ * Animated landing hero: opacity/slide headline cycle and off-screen pause hook.
+ */
+@keyframes hero-phrase-a {
+  0%,
+  38% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  48% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+  88% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  98%,
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hero-phrase-b {
+  0%,
+  42% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  52%,
+  88% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  98%,
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.hero-phrase-a {
+  animation: hero-phrase-a 9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.hero-phrase-b {
+  animation: hero-phrase-b 9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Coupled 18s rain -> sun weather cycle (starts in rain to water the soil) */
+@keyframes hero-rain-layer {
+  0%,
+  36% {
+    opacity: 1;
+  }
+  48%,
+  88% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes hero-sun-layer {
+  0%,
+  36% {
+    opacity: 0;
+  }
+  48%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes hero-rain-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(-11deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--rain-alpha, 0.35);
+  }
+  85% {
+    opacity: var(--rain-alpha, 0.35);
+  }
+  100% {
+    transform: translate3d(-44px, 108vh, 0) rotate(-11deg);
+    opacity: 0;
+  }
+}
+
+@keyframes hero-cloud-drift {
+  0% {
+    transform: translate3d(-8%, 0, 0);
+  }
+  50% {
+    transform: translate3d(8%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-8%, 0, 0);
+  }
+}
+
+.hero-rain-layer {
+  animation: hero-rain-layer 18s ease-in-out infinite;
+}
+
+.hero-sun-layer {
+  animation: hero-sun-layer 18s ease-in-out infinite;
+}
+
+.hero-rain-drop {
+  animation: hero-rain-fall var(--rain-duration) linear infinite;
+  animation-delay: var(--rain-delay);
+}
+
+.hero-cloud {
+  animation: hero-cloud-drift var(--cloud-duration) ease-in-out infinite;
+  animation-delay: var(--cloud-delay);
+}
+
+[data-paused="true"] .hero-anim {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lamp-dust {
     animation: none;
     opacity: 0.45;
+  }
+
+  .hero-phrase-a,
+  .hero-phrase-b {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  .hero-rain-layer,
+  .hero-rain-drop {
+    animation: none;
+    opacity: 0;
+  }
+
+  .hero-sun-layer {
+    animation: none;
+    opacity: 1;
+  }
+
+  .hero-cloud {
+    animation: none;
+    opacity: 1;
+    transform: none;
   }
 }
