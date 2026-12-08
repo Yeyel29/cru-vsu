@@ -1,0 +1,295 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-cru-gold: #fdb913;
+  --color-cru-gold-hover: #eaa400;
+  --color-cru-gold-soft: #fef6dc;
+  --color-cru-charcoal: #171717;
+  --color-cru-muted: #737373;
+  --color-cru-surface: #fafafa;
+  --color-cru-border: rgba(23, 23, 23, 0.07);
+
+  /* Dark theme (lamp off): night canvas, raised surface, readable gold for text */
+  --color-cru-night: #0c0c0e;
+  --color-cru-night-surface: #141417;
+  --color-cru-ink: #f5f5f5;
+  --color-cru-ink-muted: #a3a3a3;
+  --color-cru-gold-text: #8a5a00;
+
+  --font-sans: "Inter", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    overflow-x: clip;
+    background-color: #ffffff;
+    color: #171717;
+    color-scheme: light;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html.dark {
+    background-color: var(--color-cru-night);
+    color: var(--color-cru-ink);
+    color-scheme: dark;
+  }
+
+  ::selection {
+    background-color: rgba(253, 185, 19, 0.28);
+    color: #171717;
+  }
+
+  html.dark ::selection {
+    color: #f5f5f5;
+  }
+
+  /* R-39: every enabled control shows a pointer, disabled ones show not-allowed */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select,
+  label[for],
+  [role="button"],
+  [role="tab"],
+  [role="switch"] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled {
+    cursor: not-allowed;
+  }
+}
+
+/* Poulo-inspired liquid glassmorphism utility */
+.glass-nav {
+  background-color: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(28px) saturate(200%);
+  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  box-shadow:
+    0 10px 35px -10px rgba(0, 0, 0, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.glass-panel {
+  background-color: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(23, 23, 23, 0.08);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow:
+    0 20px 50px -15px rgba(0, 0, 0, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.dark .glass-nav {
+  background-color: rgba(28, 28, 32, 0.72);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 10px 35px -10px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.dark .glass-panel {
+  background-color: rgba(24, 24, 28, 0.88);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 20px 50px -15px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/*
+ * Pull-chain lamp: dust motes drift inside the light cone. They only exist while
+ * the lamp is on (the cone is display:none in dark mode), so switching the lamp
+ * off is also the pause control.
+ */
+@keyframes lamp-dust {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.85;
+  }
+  82% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(var(--dust-dx), var(--dust-dy), 0);
+    opacity: 0;
+  }
+}
+
+.lamp-dust {
+  animation: lamp-dust var(--dust-duration) linear infinite;
+  animation-delay: var(--dust-delay);
+  opacity: 0;
+}
+
+/*
+ * Animated landing hero: opacity/slide headline cycle and off-screen pause hook.
+ */
+@keyframes hero-phrase-a {
+  0%,
+  38% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  48% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+  88% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  98%,
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hero-phrase-b {
+  0%,
+  42% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  52%,
+  88% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  98%,
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.hero-phrase-a {
+  animation: hero-phrase-a 9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.hero-phrase-b {
+  animation: hero-phrase-b 9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Coupled 18s rain -> sun weather cycle (starts in rain to water the soil) */
+@keyframes hero-rain-layer {
+  0%,
+  36% {
+    opacity: 1;
+  }
+  48%,
+  88% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes hero-sun-layer {
+  0%,
+  36% {
+    opacity: 0;
+  }
+  48%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes hero-rain-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(-11deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--rain-alpha, 0.35);
+  }
+  85% {
+    opacity: var(--rain-alpha, 0.35);
+  }
+  100% {
+    transform: translate3d(-44px, 108vh, 0) rotate(-11deg);
+    opacity: 0;
+  }
+}
+
+@keyframes hero-cloud-drift {
+  0% {
+    transform: translate3d(-8%, 0, 0);
+  }
+  50% {
+    transform: translate3d(8%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-8%, 0, 0);
+  }
+}
+
+.hero-rain-layer {
+  animation: hero-rain-layer 18s ease-in-out infinite;
+}
+
+.hero-sun-layer {
+  animation: hero-sun-layer 18s ease-in-out infinite;
+}
+
+.hero-rain-drop {
+  animation: hero-rain-fall var(--rain-duration) linear infinite;
+  animation-delay: var(--rain-delay);
+}
+
+.hero-cloud {
+  animation: hero-cloud-drift var(--cloud-duration) ease-in-out infinite;
+  animation-delay: var(--cloud-delay);
+}
+
+[data-paused="true"] .hero-anim {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lamp-dust {
+    animation: none;
+    opacity: 0.45;
+  }
+
+  .hero-phrase-a,
+  .hero-phrase-b {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  .hero-rain-layer,
+  .hero-rain-drop {
+    animation: none;
+    opacity: 0;
+  }
+
+  .hero-sun-layer {
+    animation: none;
+    opacity: 1;
+  }
+
+  .hero-cloud {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
