@@ -1,5 +1,7 @@
 export type UserRole = "seeker" | "disciple" | "discipler" | "admin";
 
+export type ManageableRole = "disciple" | "discipler" | "admin";
+
 export type InquiryStatus = "pending" | "contacted" | "paired" | "closed";
 
 export type ApplicationStatus = "pending" | "approved" | "rejected";
@@ -112,6 +114,25 @@ export interface RecipientOption {
   full_name: string;
   role: UserRole;
   college_program: string | null;
+}
+
+export interface AdminMemberAccount {
+  id: string;
+  full_name: string;
+  email: string;
+  college_program: string | null;
+  role: UserRole;
+  generation_depth: number;
+  created_at: string;
+}
+
+export interface RoleAuditLogEntry {
+  id: string;
+  actor_profile_id: string;
+  target_profile_id: string;
+  old_role: UserRole;
+  new_role: UserRole;
+  created_at: string;
 }
 
 /**

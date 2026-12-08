@@ -8,11 +8,13 @@ import {
   Inbox,
   Landmark,
   Layers,
+  ShieldCheck,
   UserCheck,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type {
+  AdminMemberAccount,
   GivingChannel,
   JoinInquiry,
   MinistryProject,
@@ -22,6 +24,7 @@ import { ApplicationsTab } from "./ApplicationsTab";
 import { ChannelsTab } from "./ChannelsTab";
 import { DonationsTab } from "./DonationsTab";
 import { InquiriesTab } from "./InquiriesTab";
+import { MembersTab } from "./MembersTab";
 import { MentorshipTab } from "./MentorshipTab";
 import { ProjectsTab } from "./ProjectsTab";
 import {
@@ -29,10 +32,16 @@ import {
   type EnrichedApplication,
   type EnrichedDonation,
   type EnrichedMentorship,
+  type EnrichedRoleAuditLog,
   type FeedbackState,
 } from "./shared";
 
-export type { EnrichedApplication, EnrichedDonation, EnrichedMentorship };
+export type {
+  EnrichedApplication,
+  EnrichedDonation,
+  EnrichedMentorship,
+  EnrichedRoleAuditLog,
+};
 
 interface AdminConsoleClientProps {
   applications: EnrichedApplication[];
@@ -42,6 +51,9 @@ interface AdminConsoleClientProps {
   disciplers: Profile[];
   donations: EnrichedDonation[];
   givingChannels: GivingChannel[];
+  members: AdminMemberAccount[];
+  roleAuditLogs: EnrichedRoleAuditLog[];
+  currentAdminProfileId: string;
   queueTotals?: {
     applications: number;
     mentorships: number;
@@ -54,6 +66,7 @@ type TabKey =
   | "applications"
   | "mentorship"
   | "inquiries"
+  | "members"
   | "donations"
   | "channels"
   | "projects";
@@ -66,6 +79,9 @@ export function AdminConsoleClient({
   disciplers,
   donations,
   givingChannels,
+  members,
+  roleAuditLogs,
+  currentAdminProfileId,
   queueTotals,
 }: AdminConsoleClientProps) {
   const [activeTab, setActiveTab] = useState<TabKey>("applications");
@@ -84,6 +100,7 @@ export function AdminConsoleClient({
     (d) => d.status === "pending"
   ).length;
   const activeChannelsCount = givingChannels.filter((c) => c.is_active).length;
+  const adminMembersCount = members.filter((m) => m.role === "admin").length;
 
   const navGroups: Array<{
     groupLabel: string;
@@ -114,6 +131,12 @@ export function AdminConsoleClient({
           label: "Join Cru Inquiries",
           count: pendingInquiriesCount,
           icon: Inbox,
+        },
+        {
+          key: "members",
+          label: "Members & Roles",
+          count: adminMembersCount,
+          icon: ShieldCheck,
         },
       ],
     },
@@ -263,6 +286,15 @@ export function AdminConsoleClient({
               inquiries={inquiries}
               pendingCount={pendingInquiriesCount}
               totalCount={queueTotals?.inquiries}
+              onFeedback={setFeedback}
+            />
+          )}
+
+          {activeTab === "members" && (
+            <MembersTab
+              members={members}
+              roleAuditLogs={roleAuditLogs}
+              currentAdminProfileId={currentAdminProfileId}
               onFeedback={setFeedback}
             />
           )}

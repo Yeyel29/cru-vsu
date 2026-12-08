@@ -8,8 +8,10 @@ import {
   type EnrichedApplication,
   type EnrichedDonation,
   type EnrichedMentorship,
+  type EnrichedRoleAuditLog,
 } from "@/components/admin/AdminConsoleClient";
 import type {
+  AdminMemberAccount,
   DisciplerApplication,
   Donation,
   GivingChannel,
@@ -17,6 +19,7 @@ import type {
   MentorshipRequest,
   MinistryProject,
   Profile,
+  RoleAuditLogEntry,
 } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -28,50 +31,75 @@ export default async function AdminPage() {
   if (!supabase || !user) redirect("/auth/login");
   if (!adminProfile) redirect("/dashboard");
 
-  const [appsRes, mentorRes, inqRes, projRes, disciplersRes, donationsRes, channelsRes] =
-    await Promise.all([
-      supabase
-        .from("discipler_applications")
-        .select("*", { count: "exact" })
-        .order("created_at", { ascending: false })
-        .limit(ADMIN_QUEUE_LIMIT),
-      supabase
-        .from("mentorship_requests")
-        .select("*", { count: "exact" })
-        .order("created_at", { ascending: false })
-        .limit(ADMIN_QUEUE_LIMIT),
-      supabase
-        .from("join_inquiries")
-        .select("*", { count: "exact" })
-        .order("created_at", { ascending: false })
-        .limit(ADMIN_QUEUE_LIMIT),
-      supabase
-        .from("ministry_projects")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(ADMIN_QUEUE_LIMIT),
-      supabase
-        .from("profiles")
-        .select("id, full_name, college_program, role, generation_depth")
-        .in("role", ["discipler", "admin"])
-        .order("generation_depth", { ascending: true })
-        .limit(500),
-      supabase
-        .from("donations")
-        .select("*", { count: "exact" })
-        .order("created_at", { ascending: false })
-        .limit(ADMIN_QUEUE_LIMIT),
-      supabase
-        .from("giving_channels")
-        .select("*")
-        .order("display_order", { ascending: true })
-        .order("created_at", { ascending: true })
-        .limit(ADMIN_QUEUE_LIMIT),
-    ]);
+  const [
+    appsRes,
+    mentorRes,
+    inqRes,
+    projRes,
+    disciplersRes,
+    donationsRes,
+    channelsRes,
+    membersRes,
+    roleAuditRes,
+  ] = await Promise.all([
+    supabase
+      .from("discipler_applications")
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .limit(ADMIN_QUEUE_LIMIT),
+    supabase
+      .from("mentorship_requests")
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .limit(ADMIN_QUEUE_LIMIT),
+    supabase
+      .from("join_inquiries")
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .limit(ADMIN_QUEUE_LIMIT),
+    supabase
+      .from("ministry_projects")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(ADMIN_QUEUE_LIMIT),
+    supabase
+      .from("profiles")
+      .select("id, full_name, college_program, role, generation_depth")
+      .in("role", ["discipler", "admin"])
+      .order("generation_depth", { ascending: true })
+      .limit(500),
+    supabase
+      .from("donations")
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .limit(ADMIN_QUEUE_LIMIT),
+    supabase
+      .from("giving_channels")
+      .select("*")
+      .order("display_order", { ascending: true })
+      .order("created_at", { ascending: true })
+      .limit(ADMIN_QUEUE_LIMIT),
+    supabase.rpc("get_admin_member_accounts", { p_limit: ADMIN_QUEUE_LIMIT }),
+    supabase
+      .from("role_audit_log")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(50),
+  ]);
+
+  if (membersRes.error) {
+    console.error("get_admin_member_accounts error:", membersRes.error);
+  }
+  if (roleAuditRes.error) {
+    console.error("role_audit_log query error:", roleAuditRes.error);
+  }
 
   const rawApplications = (appsRes.data as DisciplerApplication[]) ?? [];
   const rawMentorships = (mentorRes.data as MentorshipRequest[]) ?? [];
   const rawDonations = (donationsRes.data as Donation[]) ?? [];
+  const members = (membersRes.data as AdminMemberAccount[] | null) ?? [];
+  const rawRoleAuditLogs =
+    (roleAuditRes.data as RoleAuditLogEntry[] | null) ?? [];
 
   // Fetch only the profiles referenced by the loaded queues (avoids full-table scan & 1,000-row truncation)
   const referencedIds = Array.from(
@@ -81,6 +109,10 @@ export default async function AdminPage() {
       ...rawDonations.flatMap((d) =>
         d.recipient_profile_id ? [d.recipient_profile_id] : []
       ),
+      ...rawRoleAuditLogs.flatMap((entry) => [
+        entry.actor_profile_id,
+        entry.target_profile_id,
+      ]),
     ])
   );
 
@@ -133,6 +165,15 @@ export default async function AdminPage() {
   });
 
   const givingChannels = (channelsRes.data as GivingChannel[]) ?? [];
+  const roleAuditLogs: EnrichedRoleAuditLog[] = rawRoleAuditLogs.map(
+    (entry) => ({
+      ...entry,
+      actorName:
+        profileMap.get(entry.actor_profile_id)?.full_name ?? "Unknown Admin",
+      targetName:
+        profileMap.get(entry.target_profile_id)?.full_name ?? "Unknown Member",
+    })
+  );
   const queueTotals = {
     applications: appsRes.count ?? applications.length,
     mentorships: mentorRes.count ?? mentorships.length,
@@ -173,6 +214,9 @@ export default async function AdminPage() {
           disciplers={disciplers}
           donations={donations}
           givingChannels={givingChannels}
+          members={members}
+          roleAuditLogs={roleAuditLogs}
+          currentAdminProfileId={adminProfile.id}
           queueTotals={queueTotals}
         />
       </DraftingContainer>

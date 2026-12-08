@@ -2,11 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/session";
+import { isManageableRole } from "@/lib/admin/roles";
 import { isSafeReceiptPath, isValidUuid } from "@/lib/giving/validation";
 import type {
   DonationStatus,
   GivingChannelType,
   InquiryStatus,
+  ManageableRole,
 } from "@/types/database";
 
 export interface AdminActionResult {
@@ -517,4 +519,47 @@ export async function getDonationReceiptUrl(storagePath: string): Promise<{
   }
 
   return { success: true, url: data.signedUrl };
+}
+
+export async function setMemberRole(
+  targetProfileId: string,
+  newRole: ManageableRole
+): Promise<AdminActionResult> {
+  const { supabase, adminProfile } = await requireAdmin();
+  if (!supabase || !adminProfile) {
+    return { success: false, message: "Unauthorized: Admin access required." };
+  }
+
+  if (!isValidUuid(targetProfileId)) {
+    return { success: false, message: "Invalid member ID." };
+  }
+
+  if (!isManageableRole(newRole)) {
+    return { success: false, message: "Invalid role selection." };
+  }
+
+  const { error } = await supabase.rpc("set_member_role", {
+    p_target_profile_id: targetProfileId,
+    p_new_role: newRole,
+  });
+
+  if (error) {
+    console.error("setMemberRole error:", error);
+    const isKnownRpcError =
+      error.code === "22023" || error.code === "P0002";
+    return {
+      success: false,
+      message: isKnownRpcError
+        ? error.message
+        : "Failed to update member role.",
+    };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/dashboard");
+  revalidatePath("/tree");
+  return {
+    success: true,
+    message: `Member role updated to ${newRole}.`,
+  };
 }

@@ -15,6 +15,10 @@ import {
   validateDonationFields,
 } from "../giving/validation.ts";
 import { findNodeAtScreenPoint } from "../graph/hitTest.ts";
+import {
+  isManageableRole,
+  requiresAdminConfirmation,
+} from "../admin/roles.ts";
 import type { GraphNode, Profile } from "../../types/database.ts";
 
 function makeProfile(overrides: Partial<Profile> & { id: string; full_name: string }): Profile {
@@ -276,5 +280,26 @@ describe("geometric graph hit-testing", () => {
   it("returns null on empty canvas space and ignores unplaced nodes", () => {
     const miss = findNodeAtScreenPoint(nodes, 500, 500, identityProject, 1);
     assert.equal(miss, null);
+  });
+});
+
+describe("admin role management helpers", () => {
+  it("validates manageable roles", () => {
+    assert.equal(isManageableRole("disciple"), true);
+    assert.equal(isManageableRole("discipler"), true);
+    assert.equal(isManageableRole("admin"), true);
+    assert.equal(isManageableRole("seeker"), false);
+    assert.equal(isManageableRole("super_admin"), false);
+  });
+
+  it("requires confirmation only when granting or revoking admin", () => {
+    assert.equal(requiresAdminConfirmation("disciple", "admin"), true);
+    assert.equal(requiresAdminConfirmation("discipler", "admin"), true);
+    assert.equal(requiresAdminConfirmation("admin", "discipler"), true);
+    assert.equal(requiresAdminConfirmation("admin", "disciple"), true);
+
+    assert.equal(requiresAdminConfirmation("disciple", "discipler"), false);
+    assert.equal(requiresAdminConfirmation("discipler", "disciple"), false);
+    assert.equal(requiresAdminConfirmation("admin", "admin"), false);
   });
 });

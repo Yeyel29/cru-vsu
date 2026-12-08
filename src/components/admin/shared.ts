@@ -5,6 +5,7 @@ import type {
   DisciplerApplication,
   Donation,
   MentorshipRequest,
+  RoleAuditLogEntry,
 } from "@/types/database";
 
 export interface EnrichedApplication extends DisciplerApplication {
@@ -19,6 +20,11 @@ export interface EnrichedMentorship extends MentorshipRequest {
 
 export interface EnrichedDonation extends Donation {
   recipientName: string;
+}
+
+export interface EnrichedRoleAuditLog extends RoleAuditLogEntry {
+  actorName: string;
+  targetName: string;
 }
 
 export interface FeedbackState {
