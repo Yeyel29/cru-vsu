@@ -25,14 +25,27 @@ export function DisciplerWebWorkspace({
     message?: string;
   }>({ type: "idle" });
 
-  const handleAddDisciple = (formData: FormData) => {
+  const handleAddDisciple = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
     setStatus({ type: "idle" });
     startTransition(async () => {
-      const res = await addDiscipleToMyTree(formData);
-      setStatus({
-        type: res.success ? "success" : "error",
-        message: res.message,
-      });
+      try {
+        const res = await addDiscipleToMyTree(formData);
+        setStatus({
+          type: res.success ? "success" : "error",
+          message: res.message,
+        });
+        if (res.success) {
+          form.reset();
+        }
+      } catch {
+        setStatus({
+          type: "error",
+          message: "Network error while adding disciple. Please try again.",
+        });
+      }
     });
   };
 
@@ -73,7 +86,7 @@ export function DisciplerWebWorkspace({
           </div>
         )}
 
-        <form action={handleAddDisciple} className="space-y-4">
+        <form onSubmit={handleAddDisciple} className="space-y-4">
           <div>
             <label
               htmlFor="disciple-name"

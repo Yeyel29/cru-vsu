@@ -174,13 +174,20 @@ export function AdminConsoleClient({
   ) => {
     setFeedback(null);
     startTransition(async () => {
-      const res = await fn();
-      setFeedback({
-        type: res.success ? "success" : "error",
-        message: res.message,
-      });
-      if (res.success) {
-        onSuccess?.();
+      try {
+        const res = await fn();
+        setFeedback({
+          type: res.success ? "success" : "error",
+          message: res.message,
+        });
+        if (res.success) {
+          onSuccess?.();
+        }
+      } catch {
+        setFeedback({
+          type: "error",
+          message: "Network error while running action. Please try again.",
+        });
       }
     });
   };
@@ -188,13 +195,20 @@ export function AdminConsoleClient({
   const handleViewReceipt = (storagePath: string) => {
     setFeedback(null);
     startTransition(async () => {
-      const res = await getDonationReceiptUrl(storagePath);
-      if (res.success && res.url) {
-        window.open(res.url, "_blank", "noopener,noreferrer");
-      } else {
+      try {
+        const res = await getDonationReceiptUrl(storagePath);
+        if (res.success && res.url) {
+          window.open(res.url, "_blank", "noopener,noreferrer");
+        } else {
+          setFeedback({
+            type: "error",
+            message: res.message ?? "Could not open receipt.",
+          });
+        }
+      } catch {
         setFeedback({
           type: "error",
-          message: res.message ?? "Could not open receipt.",
+          message: "Network error while loading receipt. Please try again.",
         });
       }
     });
@@ -934,12 +948,14 @@ export function AdminConsoleClient({
                 </h3>
                 <form
                   ref={channelFormRef}
-                  action={(fd) =>
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const fd = new FormData(e.currentTarget);
                     runAction(
                       () => createGivingChannel(fd),
                       () => channelFormRef.current?.reset()
-                    )
-                  }
+                    );
+                  }}
                   className="mt-4 space-y-4"
                 >
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1172,12 +1188,14 @@ export function AdminConsoleClient({
 
                 <form
                   ref={projectFormRef}
-                  action={(formData) =>
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const formData = new FormData(e.currentTarget);
                     runAction(
                       () => createMinistryProject(formData),
                       () => projectFormRef.current?.reset()
-                    )
-                  }
+                    );
+                  }}
                   className="mt-4 space-y-3.5"
                 >
                   <div>

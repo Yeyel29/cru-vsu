@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import {
+  AlertCircle,
   HeartHandshake,
   Sparkles,
   CheckCircle2,
@@ -37,39 +38,68 @@ export function DashboardActions({
 }: DashboardActionsProps) {
   const [isPending, startTransition] = useTransition();
   const [editingProfile, setEditingProfile] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
 
-  const handleProfileSave = (formData: FormData) => {
+  const runAction = (
+    event: React.FormEvent<HTMLFormElement>,
+    action: (formData: FormData) => Promise<{ success: boolean; message: string }>,
+    onSuccess?: () => void
+  ) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
     setFeedback(null);
     startTransition(async () => {
-      const res = await updateMyProfile(formData);
-      setFeedback(res.message);
-      if (res.success) setEditingProfile(false);
+      try {
+        const res = await action(formData);
+        setFeedback({
+          type: res.success ? "success" : "error",
+          message: res.message,
+        });
+        if (res.success) {
+          onSuccess?.();
+        }
+      } catch {
+        setFeedback({
+          type: "error",
+          message: "Network error. Please try again.",
+        });
+      }
     });
   };
 
-  const handleMentorshipRequest = (formData: FormData) => {
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await requestDiscipler(formData);
-      setFeedback(res.message);
-    });
-  };
+  const handleProfileSave = (event: React.FormEvent<HTMLFormElement>) =>
+    runAction(event, updateMyProfile, () => setEditingProfile(false));
 
-  const handleDisciplerApply = (formData: FormData) => {
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await applyAsDiscipler(formData);
-      setFeedback(res.message);
-    });
-  };
+  const handleMentorshipRequest = (event: React.FormEvent<HTMLFormElement>) =>
+    runAction(event, requestDiscipler);
+
+  const handleDisciplerApply = (event: React.FormEvent<HTMLFormElement>) =>
+    runAction(event, applyAsDiscipler);
 
   return (
     <div className="space-y-6">
       {feedback && (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-cru-gold/50 bg-cru-gold-soft/70 px-4 py-3 text-xs font-medium text-cru-charcoal dark:bg-cru-gold/15 dark:text-cru-ink">
-          <CheckCircle2 className="size-4 shrink-0 text-cru-gold-hover dark:text-cru-gold" />
-          <span>{feedback}</span>
+        <div
+          role={feedback.type === "error" ? "alert" : "status"}
+          aria-live="polite"
+          className={
+            feedback.type === "error"
+              ? "flex items-center gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-300"
+              : "flex items-center gap-2.5 rounded-2xl border border-cru-gold/50 bg-cru-gold-soft/70 px-4 py-3 text-xs font-medium text-cru-charcoal dark:bg-cru-gold/15 dark:text-cru-ink"
+          }
+        >
+          {feedback.type === "error" ? (
+            <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
+          ) : (
+            <CheckCircle2
+              aria-hidden="true"
+              className="size-4 shrink-0 text-cru-gold-hover dark:text-cru-gold"
+            />
+          )}
+          <span>{feedback.message}</span>
         </div>
       )}
 
@@ -95,7 +125,7 @@ export function DashboardActions({
         </div>
 
         {editingProfile ? (
-          <form action={handleProfileSave} className="mt-6 space-y-4">
+          <form onSubmit={handleProfileSave} className="mt-6 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-cru-charcoal dark:text-cru-ink">
@@ -208,7 +238,7 @@ export function DashboardActions({
                 <span>Mentorship Request Pending Review</span>
               </div>
             ) : (
-              <form action={handleMentorshipRequest} className="mt-4 space-y-3">
+              <form onSubmit={handleMentorshipRequest} className="mt-4 space-y-3">
                 <textarea
                   name="preferredNotes"
                   rows={2}
@@ -249,7 +279,7 @@ export function DashboardActions({
                 <span>Discipler Confirmation Pending</span>
               </div>
             ) : (
-              <form action={handleDisciplerApply} className="mt-4 space-y-3">
+              <form onSubmit={handleDisciplerApply} className="mt-4 space-y-3">
                 <textarea
                   name="notes"
                   rows={2}

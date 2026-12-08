@@ -180,7 +180,12 @@ export function GiveLedgerWorkspace({
       }
     }
 
-    if (!channelUsedName.trim()) {
+    const effectiveChannelName =
+      channels.length > 0
+        ? (activeChannel?.provider_name ?? "")
+        : channelUsedName.trim();
+
+    if (!effectiveChannelName) {
       setErrorMessage("Please specify which Cru EV channel you transferred to.");
       return;
     }
@@ -203,7 +208,7 @@ export function GiveLedgerWorkspace({
     if (activeChannel) {
       formData.set("channelId", activeChannel.id);
     }
-    formData.set("channelNameSnapshot", channelUsedName.trim());
+    formData.set("channelNameSnapshot", effectiveChannelName);
     formData.set("referenceNumber", referenceNumber.trim());
     formData.set("isAnonymous", isAnonymous ? "true" : "false");
     formData.set("donorName", isAnonymous ? "" : donorName.trim());
@@ -222,19 +227,25 @@ export function GiveLedgerWorkspace({
         : selectedRecipient?.full_name ?? "Specific Ministry Member";
 
     startTransition(async () => {
-      const res = await submitDonationRecord(formData);
-      if (!res.success) {
-        setErrorMessage(res.message);
-        return;
-      }
+      try {
+        const res = await submitDonationRecord(formData);
+        if (!res.success) {
+          setErrorMessage(res.message);
+          return;
+        }
 
-      setSubmitted({
-        referenceCode: res.referenceCode ?? "LOGGED",
-        designationLabel,
-        amountPhp: parsedAmount,
-        channelName: channelUsedName.trim(),
-        donorLabel: isAnonymous ? "Anonymous" : donorName.trim(),
-      });
+        setSubmitted({
+          referenceCode: res.referenceCode ?? "LOGGED",
+          designationLabel,
+          amountPhp: parsedAmount,
+          channelName: effectiveChannelName,
+          donorLabel: isAnonymous ? "Anonymous" : donorName.trim(),
+        });
+      } catch {
+        setErrorMessage(
+          "Could not submit your gift right now. Check your connection or receipt size and try again."
+        );
+      }
     });
   };
 
@@ -787,19 +798,20 @@ export function GiveLedgerWorkspace({
                   {channels.length > 0 ? (
                     <select
                       id="channel-used"
-                      value={channelUsedName}
+                      value={activeChannel?.id ?? ""}
                       onChange={(e) => {
-                        const val = e.target.value;
-                        setChannelUsedName(val);
                         const match = channels.find(
-                          (c) => c.provider_name === val
+                          (c) => c.id === e.target.value
                         );
-                        if (match) setSelectedChannelId(match.id);
+                        if (match) {
+                          setSelectedChannelId(match.id);
+                          setChannelUsedName(match.provider_name);
+                        }
                       }}
                       className="h-11 w-full rounded-xl border border-neutral-900/10 bg-cru-surface px-3.5 text-sm text-cru-charcoal focus:border-cru-gold focus:bg-white focus:outline-none dark:border-white/10 dark:bg-cru-night dark:text-cru-ink"
                     >
                       {channels.map((ch) => (
-                        <option key={ch.id} value={ch.provider_name}>
+                        <option key={ch.id} value={ch.id}>
                           {ch.provider_name} ({ch.account_name})
                         </option>
                       ))}
