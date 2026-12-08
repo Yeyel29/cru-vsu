@@ -409,35 +409,33 @@ export function AdminConsoleClient({
                           <button
                             type="button"
                             disabled={isPending}
-                            onClick={() =>
-                              runAction(() =>
-                                reviewDisciplerApplication(
-                                  app.id,
-                                  app.applicant_id,
-                                  "approved"
+                              onClick={() =>
+                                runAction(() =>
+                                  reviewDisciplerApplication(
+                                    app.id,
+                                    "approved"
+                                  )
                                 )
-                              )
-                            }
-                            className={cn(
-                              "inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-cru-gold px-4 text-xs font-semibold text-cru-charcoal transition-colors hover:bg-cru-gold-hover disabled:opacity-50",
-                              FOCUS_RING
-                            )}
-                          >
-                            <CheckCircle2 aria-hidden="true" className="size-3.5" />
-                            <span>Approve</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isPending}
-                            onClick={() =>
-                              runAction(() =>
-                                reviewDisciplerApplication(
-                                  app.id,
-                                  app.applicant_id,
-                                  "rejected"
+                              }
+                              className={cn(
+                                "inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-cru-gold px-4 text-xs font-semibold text-cru-charcoal transition-colors hover:bg-cru-gold-hover disabled:opacity-50",
+                                FOCUS_RING
+                              )}
+                            >
+                              <CheckCircle2 aria-hidden="true" className="size-3.5" />
+                              <span>Approve</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() =>
+                                runAction(() =>
+                                  reviewDisciplerApplication(
+                                    app.id,
+                                    "rejected"
+                                  )
                                 )
-                              )
-                            }
+                              }
                             className={cn(
                               "inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-neutral-900/15 bg-white px-3.5 text-xs font-medium text-cru-charcoal transition-colors hover:border-red-400 hover:text-red-700 disabled:opacity-50 dark:border-white/15 dark:bg-cru-night dark:text-cru-ink dark:hover:text-red-400",
                               FOCUS_RING

@@ -76,6 +76,27 @@ export async function submitDonationRecord(
     };
   }
 
+  if (referenceNumber.length > 100) {
+    return {
+      success: false,
+      message: "Reference number must be 100 characters or fewer.",
+    };
+  }
+
+  if (donorPhone.length > 40) {
+    return {
+      success: false,
+      message: "Mobile number must be 40 characters or fewer.",
+    };
+  }
+
+  if (message.length > 2000) {
+    return {
+      success: false,
+      message: "Message must be 2,000 characters or fewer.",
+    };
+  }
+
   const supabase = await createClient();
   if (!supabase) {
     return {
@@ -83,6 +104,40 @@ export async function submitDonationRecord(
       message:
         "Supabase connection is not configured. Please check environment variables.",
     };
+  }
+
+  // Verify foreign keys before uploading receipt so invalid payloads never leak storage objects
+  if (channelId) {
+    const { data: channelRow } = await supabase
+      .from("giving_channels")
+      .select("id")
+      .eq("id", channelId)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (!channelRow) {
+      return {
+        success: false,
+        message:
+          "Selected giving channel is no longer active. Please refresh and choose another.",
+      };
+    }
+  }
+
+  if (designationType === "specific_person" && recipientProfileId) {
+    const { data: recipientRow } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("id", recipientProfileId)
+      .eq("is_root_jesus", false)
+      .maybeSingle();
+
+    if (!recipientRow) {
+      return {
+        success: false,
+        message: "Selected recipient could not be found. Please choose again.",
+      };
+    }
   }
 
   let receiptStoragePath: string | null = null;
@@ -112,6 +167,7 @@ export async function submitDonationRecord(
       });
 
     if (uploadError) {
+      console.error("submitDonationRecord upload error:", uploadError);
       return {
         success: false,
         message:
@@ -148,11 +204,7 @@ export async function submitDonationRecord(
   });
 
   if (insertError) {
-    if (receiptStoragePath) {
-      await supabase.storage
-        .from("giving-receipts")
-        .remove([receiptStoragePath]);
-    }
+    console.error("submitDonationRecord insert error:", insertError);
     return {
       success: false,
       message: "Could not record your gift right now. Please try again.",
