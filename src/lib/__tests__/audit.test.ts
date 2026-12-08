@@ -9,6 +9,7 @@ import {
   transformProfilesToGraph,
 } from "../graph/transform.ts";
 import {
+  isSafeReceiptPath,
   isValidEmail,
   isValidUuid,
   validateDonationFields,
@@ -113,18 +114,51 @@ describe("graph transform helpers", () => {
     assert.equal(center?.fx, 0);
     assert.equal(center?.fy, 0);
   });
+
+  it("handles missing roots and cycles safely without infinite loops", () => {
+    const emptySubtree = extractPersonalSubtree("missing-id", [jesus, staff]);
+    assert.deepEqual(emptySubtree, { nodes: [], links: [] });
+
+    const cyclicA = makeProfile({
+      id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      full_name: "Cycle A",
+      discipler_id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+    });
+    const cyclicB = makeProfile({
+      id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+      full_name: "Cycle B",
+      discipler_id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    });
+
+    const cyclicSubtree = extractPersonalSubtree(cyclicA.id, [cyclicA, cyclicB]);
+    assert.equal(cyclicSubtree.nodes.length, 2);
+
+    const cyclicGraph = transformProfilesToGraph([cyclicA, cyclicB]);
+    const path = getAncestryPath(cyclicA.id, cyclicGraph.nodes);
+    assert.equal(path.nodeIds.size, 2);
+  });
 });
 
 describe("donation validation", () => {
-  it("validates UUIDs and emails", () => {
+  it("validates UUIDs, emails, and receipt storage paths", () => {
     assert.equal(isValidUuid("11111111-1111-1111-1111-111111111111"), true);
     assert.equal(isValidUuid("not-a-uuid"), false);
     assert.equal(isValidEmail("donor@vsu.edu.ph"), true);
     assert.equal(isValidEmail("@"), false);
     assert.equal(isValidEmail("bad@domain"), false);
+    assert.equal(isValidEmail(`${"a".repeat(250)}@vsu.edu.ph`), false);
+
+    assert.equal(
+      isSafeReceiptPath("receipts/11111111-1111-1111-1111-111111111111.png"),
+      true
+    );
+    assert.equal(isSafeReceiptPath("receipts/../secret.png"), false);
+    assert.equal(isSafeReceiptPath("receipts\\file.png"), false);
+    assert.equal(isSafeReceiptPath("qr/11111111-1111-1111-1111-111111111111.png"), false);
+    assert.equal(isSafeReceiptPath(""), false);
   });
 
-  it("rejects invalid donation inputs and accepts valid ones", () => {
+  it("rejects invalid or oversized donation inputs and accepts valid ones", () => {
     const base = {
       designationType: "general_fund" as const,
       recipientProfileId: "",
@@ -149,6 +183,25 @@ describe("donation validation", () => {
         designationType: "specific_person",
         recipientProfileId: "",
         recipientCustomName: "",
+      })
+    );
+    assert.ok(
+      validateDonationFields({
+        ...base,
+        donorName: "A".repeat(151),
+      })
+    );
+    assert.ok(
+      validateDonationFields({
+        ...base,
+        channelNameSnapshot: "G".repeat(121),
+      })
+    );
+    assert.ok(
+      validateDonationFields({
+        ...base,
+        designationType: "specific_person",
+        recipientCustomName: "R".repeat(151),
       })
     );
     assert.equal(
