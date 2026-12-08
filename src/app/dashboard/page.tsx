@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { GitBranch, LogOut, ShieldCheck, ArrowRight, UserCheck } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { getSessionProfile } from "@/lib/auth/session";
 import { DraftingContainer, DraftingDivider } from "@/components/layout/DraftingGrid";
 import { DashboardActions } from "@/components/portal/DashboardActions";
 import { signOutAction } from "@/app/actions/portal";
@@ -14,40 +14,32 @@ import type {
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const supabase = await createClient();
-  if (!supabase) {
+  const { supabase, user, profile: initialProfile } = await getSessionProfile();
+  if (!supabase || !user) {
     redirect("/auth/login");
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/auth/login");
-  }
-
-  // Fetch or auto-provision profile for newly confirmed auth users
-  let { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("auth_user_id", user.id)
-    .maybeSingle();
-
+  // Idempotent fallback for legacy auth users provisioned before the DB trigger
+  let profile = initialProfile;
   if (!profile) {
     const meta = user.user_metadata ?? {};
-    const { data: created } = await supabase
-      .from("profiles")
-      .insert({
+    await supabase.from("profiles").upsert(
+      {
         auth_user_id: user.id,
         full_name: meta.full_name || user.email?.split("@")[0] || "Cru Member",
         college_program: meta.college_program || null,
         role: "disciple",
         generation_depth: 1,
-      })
+      },
+      { onConflict: "auth_user_id", ignoreDuplicates: true }
+    );
+
+    const { data: fetched } = await supabase
+      .from("profiles")
       .select("*")
+      .eq("auth_user_id", user.id)
       .maybeSingle();
-    profile = created;
+    profile = (fetched as Profile | null) ?? null;
   }
 
   if (!profile) {

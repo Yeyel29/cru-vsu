@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth/session";
 import { DraftingContainer, DraftingDivider } from "@/components/layout/DraftingGrid";
 import {
   AdminConsoleClient,
@@ -22,23 +22,9 @@ import type {
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
-  const supabase = await createClient();
-  if (!supabase) redirect("/auth/login");
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/auth/login");
-
-  const { data: currentProfile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("auth_user_id", user.id)
-    .single();
-
-  if (!currentProfile || currentProfile.role !== "admin") {
-    redirect("/dashboard");
-  }
+  const { supabase, user, adminProfile } = await requireAdmin();
+  if (!supabase || !user) redirect("/auth/login");
+  if (!adminProfile) redirect("/dashboard");
 
   const [appsRes, mentorRes, inqRes, projRes, profilesRes, donationsRes, channelsRes] =
     await Promise.all([

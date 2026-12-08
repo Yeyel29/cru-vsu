@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, GitBranch } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { getSessionProfile } from "@/lib/auth/session";
 import { extractPersonalSubtree } from "@/lib/graph/transform";
 import { DraftingContainer } from "@/components/layout/DraftingGrid";
 import { DisciplerWebWorkspace } from "@/components/portal/DisciplerWebWorkspace";
@@ -10,23 +10,11 @@ import type { Profile } from "@/types/database";
 export const dynamic = "force-dynamic";
 
 export default async function MyTreePage() {
-  const supabase = await createClient();
-  if (!supabase) redirect("/auth/login");
+  const { supabase, user, profile } = await getSessionProfile();
+  if (!supabase || !user) redirect("/auth/login");
+  if (!profile) redirect("/dashboard");
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/auth/login");
-
-  const { data: currentProfile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("auth_user_id", user.id)
-    .single();
-
-  if (!currentProfile) redirect("/dashboard");
-
-  const typedProfile = currentProfile as Profile;
+  const typedProfile = profile;
   if (typedProfile.role !== "discipler" && typedProfile.role !== "admin") {
     redirect("/dashboard");
   }
