@@ -1,11 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth/session";
+import { isManageableRole } from "@/lib/admin/roles";
+import { isSafeReceiptPath, isValidUuid } from "@/lib/giving/validation";
 import type {
   DonationStatus,
   GivingChannelType,
   InquiryStatus,
+  ManageableRole,
 } from "@/types/database";
 
 export interface AdminActionResult {
@@ -13,36 +16,34 @@ export interface AdminActionResult {
   message: string;
 }
 
-async function verifyAdmin() {
-  const supabase = await createClient();
-  if (!supabase) return { supabase: null, adminProfile: null };
+const VALID_INQUIRY_STATUSES = new Set<InquiryStatus>([
+  "pending",
+  "contacted",
+  "paired",
+  "closed",
+]);
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { supabase, adminProfile: null };
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("auth_user_id", user.id)
-    .single();
-
-  if (!profile || profile.role !== "admin") {
-    return { supabase, adminProfile: null };
-  }
-
-  return { supabase, adminProfile: profile };
-}
+const VALID_DONATION_STATUSES = new Set<DonationStatus>([
+  "pending",
+  "verified",
+  "distributed",
+]);
 
 export async function reviewDisciplerApplication(
   applicationId: string,
-  _applicantId: string,
   decision: "approved" | "rejected"
 ): Promise<AdminActionResult> {
-  const { supabase, adminProfile } = await verifyAdmin();
+  const { supabase, adminProfile } = await requireAdmin();
   if (!supabase || !adminProfile) {
     return { success: false, message: "Unauthorized: Admin access required." };
+  }
+
+  if (!isValidUuid(applicationId)) {
+    return { success: false, message: "Invalid application ID." };
+  }
+
+  if (decision !== "approved" && decision !== "rejected") {
+    return { success: false, message: "Invalid decision." };
   }
 
   const { error } = await supabase.rpc("review_discipler_application", {
@@ -51,9 +52,14 @@ export async function reviewDisciplerApplication(
   });
 
   if (error) {
+    console.error("reviewDisciplerApplication error:", error);
+    const isKnownRpcError =
+      error.code === "22023" || error.code === "P0002";
     return {
       success: false,
-      message: error.message || "Failed to review application.",
+      message: isKnownRpcError
+        ? error.message
+        : "Failed to review application.",
     };
   }
 
@@ -74,13 +80,21 @@ export async function pairMentorshipRequest(
   requesterId: string,
   disciplerId: string
 ): Promise<AdminActionResult> {
-  const { supabase, adminProfile } = await verifyAdmin();
+  const { supabase, adminProfile } = await requireAdmin();
   if (!supabase || !adminProfile) {
     return { success: false, message: "Unauthorized: Admin access required." };
   }
 
   if (!disciplerId) {
     return { success: false, message: "Please select a discipler to assign." };
+  }
+
+  if (
+    !isValidUuid(requestId) ||
+    !isValidUuid(requesterId) ||
+    !isValidUuid(disciplerId)
+  ) {
+    return { success: false, message: "Invalid request or member ID." };
   }
 
   const { error } = await supabase.rpc("pair_mentorship_request", {
@@ -90,9 +104,14 @@ export async function pairMentorshipRequest(
   });
 
   if (error) {
+    console.error("pairMentorshipRequest error:", error);
+    const isKnownRpcError =
+      error.code === "22023" || error.code === "P0002";
     return {
       success: false,
-      message: error.message || "Failed to link disciple to tree.",
+      message: isKnownRpcError
+        ? error.message
+        : "Failed to link disciple to tree.",
     };
   }
 
@@ -110,9 +129,13 @@ export async function updateJoinInquiryStatus(
   inquiryId: string,
   status: InquiryStatus
 ): Promise<AdminActionResult> {
-  const { supabase, adminProfile } = await verifyAdmin();
+  const { supabase, adminProfile } = await requireAdmin();
   if (!supabase || !adminProfile) {
     return { success: false, message: "Unauthorized: Admin access required." };
+  }
+
+  if (!isValidUuid(inquiryId) || !VALID_INQUIRY_STATUSES.has(status)) {
+    return { success: false, message: "Invalid inquiry update." };
   }
 
   const { error } = await supabase
@@ -121,6 +144,7 @@ export async function updateJoinInquiryStatus(
     .eq("id", inquiryId);
 
   if (error) {
+    console.error("updateJoinInquiryStatus error:", error);
     return { success: false, message: "Failed to update inquiry." };
   }
 
@@ -131,7 +155,7 @@ export async function updateJoinInquiryStatus(
 export async function createMinistryProject(
   formData: FormData
 ): Promise<AdminActionResult> {
-  const { supabase, adminProfile } = await verifyAdmin();
+  const { supabase, adminProfile } = await requireAdmin();
   if (!supabase || !adminProfile) {
     return { success: false, message: "Unauthorized: Admin access required." };
   }
@@ -149,13 +173,25 @@ export async function createMinistryProject(
     };
   }
 
-  const slug =
+  if (
+    title.length > 150 ||
+    category.length > 60 ||
+    summary.length > 300 ||
+    description.length > 4000 ||
+    schedule.length > 200
+  ) {
+    return {
+      success: false,
+      message: "One or more project fields exceed the maximum length.",
+    };
+  }
+
+  const baseSlug =
     title
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "") +
-    "-" +
-    Date.now().toString().slice(-4);
+      .replace(/(^-|-$)/g, "") || "project";
+  const slug = `${baseSlug}-${crypto.randomUUID().slice(0, 8)}`;
 
   const { error } = await supabase.from("ministry_projects").insert({
     title,
@@ -169,7 +205,8 @@ export async function createMinistryProject(
   });
 
   if (error) {
-    return { success: false, message: `Failed to create project: ${error.message}` };
+    console.error("createMinistryProject error:", error);
+    return { success: false, message: "Failed to create project. Please try again." };
   }
 
   revalidatePath("/admin");
@@ -181,9 +218,13 @@ export async function toggleProjectActive(
   projectId: string,
   nextActive: boolean
 ): Promise<AdminActionResult> {
-  const { supabase, adminProfile } = await verifyAdmin();
+  const { supabase, adminProfile } = await requireAdmin();
   if (!supabase || !adminProfile) {
     return { success: false, message: "Unauthorized: Admin access required." };
+  }
+
+  if (!isValidUuid(projectId)) {
+    return { success: false, message: "Invalid project ID." };
   }
 
   const { error } = await supabase
@@ -192,6 +233,7 @@ export async function toggleProjectActive(
     .eq("id", projectId);
 
   if (error) {
+    console.error("toggleProjectActive error:", error);
     return { success: false, message: "Failed to update project status." };
   }
 
@@ -213,7 +255,7 @@ const ALLOWED_QR_TYPES: Record<string, string> = {
 export async function createGivingChannel(
   formData: FormData
 ): Promise<AdminActionResult> {
-  const { supabase, adminProfile } = await verifyAdmin();
+  const { supabase, adminProfile } = await requireAdmin();
   if (!supabase || !adminProfile) {
     return { success: false, message: "Unauthorized: Admin access required." };
   }
@@ -238,7 +280,20 @@ export async function createGivingChannel(
     };
   }
 
+  if (
+    providerName.length > 100 ||
+    accountName.length > 150 ||
+    accountNumber.length > 80 ||
+    instructions.length > 1000
+  ) {
+    return {
+      success: false,
+      message: "One or more giving channel fields exceed the maximum length.",
+    };
+  }
+
   let qrImageUrl: string | null = null;
+  let uploadedStoragePath: string | null = null;
 
   if (qrFile instanceof File && qrFile.size > 0) {
     if (qrFile.size > MAX_QR_BYTES) {
@@ -265,12 +320,14 @@ export async function createGivingChannel(
       });
 
     if (uploadError) {
+      console.error("createGivingChannel upload error:", uploadError);
       return {
         success: false,
-        message: `Failed to upload QR code: ${uploadError.message}`,
+        message: "Failed to upload QR code image. Please try again.",
       };
     }
 
+    uploadedStoragePath = storagePath;
     const { data: urlData } = supabase.storage
       .from("giving-qr-codes")
       .getPublicUrl(storagePath);
@@ -289,9 +346,15 @@ export async function createGivingChannel(
   });
 
   if (error) {
+    console.error("createGivingChannel insert error:", error);
+    if (uploadedStoragePath) {
+      await supabase.storage
+        .from("giving-qr-codes")
+        .remove([uploadedStoragePath]);
+    }
     return {
       success: false,
-      message: `Failed to save Cru EV channel: ${error.message}`,
+      message: "Failed to save Cru EV channel. Please try again.",
     };
   }
 
@@ -307,9 +370,13 @@ export async function toggleGivingChannelActive(
   channelId: string,
   nextActive: boolean
 ): Promise<AdminActionResult> {
-  const { supabase, adminProfile } = await verifyAdmin();
+  const { supabase, adminProfile } = await requireAdmin();
   if (!supabase || !adminProfile) {
     return { success: false, message: "Unauthorized: Admin access required." };
+  }
+
+  if (!isValidUuid(channelId)) {
+    return { success: false, message: "Invalid channel ID." };
   }
 
   const { error } = await supabase
@@ -321,6 +388,7 @@ export async function toggleGivingChannelActive(
     .eq("id", channelId);
 
   if (error) {
+    console.error("toggleGivingChannelActive error:", error);
     return { success: false, message: "Failed to update channel visibility." };
   }
 
@@ -335,9 +403,13 @@ export async function toggleGivingChannelActive(
 export async function deleteGivingChannel(
   channelId: string
 ): Promise<AdminActionResult> {
-  const { supabase, adminProfile } = await verifyAdmin();
+  const { supabase, adminProfile } = await requireAdmin();
   if (!supabase || !adminProfile) {
     return { success: false, message: "Unauthorized: Admin access required." };
+  }
+
+  if (!isValidUuid(channelId)) {
+    return { success: false, message: "Invalid channel ID." };
   }
 
   const { data: existingChannel } = await supabase
@@ -352,6 +424,7 @@ export async function deleteGivingChannel(
     .eq("id", channelId);
 
   if (error) {
+    console.error("deleteGivingChannel error:", error);
     return { success: false, message: "Failed to remove giving channel." };
   }
 
@@ -380,9 +453,20 @@ export async function updateDonationStatus(
   status: DonationStatus,
   adminNotes?: string
 ): Promise<AdminActionResult> {
-  const { supabase, adminProfile } = await verifyAdmin();
+  const { supabase, adminProfile } = await requireAdmin();
   if (!supabase || !adminProfile) {
     return { success: false, message: "Unauthorized: Admin access required." };
+  }
+
+  if (!isValidUuid(donationId) || !VALID_DONATION_STATUSES.has(status)) {
+    return { success: false, message: "Invalid donation update." };
+  }
+
+  if (adminNotes !== undefined && adminNotes.trim().length > 1000) {
+    return {
+      success: false,
+      message: "Admin notes must be 1,000 characters or fewer.",
+    };
   }
 
   const isCleared = status === "verified" || status === "distributed";
@@ -397,6 +481,7 @@ export async function updateDonationStatus(
     .eq("id", donationId);
 
   if (error) {
+    console.error("updateDonationStatus error:", error);
     return { success: false, message: "Failed to update donation status." };
   }
 
@@ -412,13 +497,13 @@ export async function getDonationReceiptUrl(storagePath: string): Promise<{
   url?: string;
   message?: string;
 }> {
-  const { supabase, adminProfile } = await verifyAdmin();
+  const { supabase, adminProfile } = await requireAdmin();
   if (!supabase || !adminProfile) {
     return { success: false, message: "Unauthorized: Admin access required." };
   }
 
-  if (!storagePath) {
-    return { success: false, message: "No receipt path provided." };
+  if (!isSafeReceiptPath(storagePath)) {
+    return { success: false, message: "Invalid receipt path." };
   }
 
   const { data, error } = await supabase.storage
@@ -426,6 +511,7 @@ export async function getDonationReceiptUrl(storagePath: string): Promise<{
     .createSignedUrl(storagePath, 300);
 
   if (error || !data?.signedUrl) {
+    console.error("getDonationReceiptUrl error:", error);
     return {
       success: false,
       message: "Could not load receipt file.",
@@ -433,4 +519,47 @@ export async function getDonationReceiptUrl(storagePath: string): Promise<{
   }
 
   return { success: true, url: data.signedUrl };
+}
+
+export async function setMemberRole(
+  targetProfileId: string,
+  newRole: ManageableRole
+): Promise<AdminActionResult> {
+  const { supabase, adminProfile } = await requireAdmin();
+  if (!supabase || !adminProfile) {
+    return { success: false, message: "Unauthorized: Admin access required." };
+  }
+
+  if (!isValidUuid(targetProfileId)) {
+    return { success: false, message: "Invalid member ID." };
+  }
+
+  if (!isManageableRole(newRole)) {
+    return { success: false, message: "Invalid role selection." };
+  }
+
+  const { error } = await supabase.rpc("set_member_role", {
+    p_target_profile_id: targetProfileId,
+    p_new_role: newRole,
+  });
+
+  if (error) {
+    console.error("setMemberRole error:", error);
+    const isKnownRpcError =
+      error.code === "22023" || error.code === "P0002";
+    return {
+      success: false,
+      message: isKnownRpcError
+        ? error.message
+        : "Failed to update member role.",
+    };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/dashboard");
+  revalidatePath("/tree");
+  return {
+    success: true,
+    message: `Member role updated to ${newRole}.`,
+  };
 }

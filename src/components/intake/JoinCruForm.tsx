@@ -36,14 +36,23 @@ export function JoinCruForm() {
       window.removeEventListener("cru:prefill-interest", handlePrefill);
   }, []);
 
-  const handleSubmit = (formData: FormData) => {
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
     setStatus({ type: "idle" });
     startTransition(async () => {
-      const result = await submitJoinInquiry(formData);
-      if (result.success) {
-        setStatus({ type: "success", message: result.message });
-      } else {
-        setStatus({ type: "error", message: result.message });
+      try {
+        const result = await submitJoinInquiry(formData);
+        if (result.success) {
+          setStatus({ type: "success", message: result.message });
+        } else {
+          setStatus({ type: "error", message: result.message });
+        }
+      } catch {
+        setStatus({
+          type: "error",
+          message: "Network error while sending request. Please try again.",
+        });
       }
     });
   };
@@ -75,7 +84,7 @@ export function JoinCruForm() {
   }
 
   return (
-    <form action={handleSubmit} className="space-y-5">
+    <form onSubmit={handleSubmit} className="space-y-5">
       {status.type === "error" && status.message && (
         <div
           role="alert"

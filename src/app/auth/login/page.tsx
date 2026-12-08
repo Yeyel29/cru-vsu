@@ -26,19 +26,28 @@ export default function LoginPage() {
       return;
     }
 
-    const { error: authError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
+    let redirected = false;
+    try {
+      const { error: authError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
 
-    if (authError) {
-      setError(authError.message);
-      setLoading(false);
-      return;
+      if (authError) {
+        setError(authError.message);
+        return;
+      }
+
+      redirected = true;
+      router.push("/dashboard");
+      router.refresh();
+    } catch {
+      setError("Network error while signing in. Please try again.");
+    } finally {
+      if (!redirected) {
+        setLoading(false);
+      }
     }
-
-    router.push("/dashboard");
-    router.refresh();
   };
 
   return (

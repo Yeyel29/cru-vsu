@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, GitBranch } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { getSessionProfile } from "@/lib/auth/session";
 import { extractPersonalSubtree } from "@/lib/graph/transform";
 import { DraftingContainer } from "@/components/layout/DraftingGrid";
 import { DisciplerWebWorkspace } from "@/components/portal/DisciplerWebWorkspace";
@@ -10,37 +10,27 @@ import type { Profile } from "@/types/database";
 export const dynamic = "force-dynamic";
 
 export default async function MyTreePage() {
-  const supabase = await createClient();
-  if (!supabase) redirect("/auth/login");
+  const { supabase, user, profile } = await getSessionProfile();
+  if (!supabase || !user) redirect("/auth/login");
+  if (!profile) redirect("/dashboard");
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/auth/login");
-
-  const { data: currentProfile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("auth_user_id", user.id)
-    .single();
-
-  if (!currentProfile) redirect("/dashboard");
-
-  const typedProfile = currentProfile as Profile;
+  const typedProfile = profile;
   if (typedProfile.role !== "discipler" && typedProfile.role !== "admin") {
     redirect("/dashboard");
   }
 
-  const { data: allProfiles } = await supabase
-    .from("profiles")
-    .select(
-      "id, full_name, avatar_url, college_program, testimony, favorite_verse, role, discipler_id, generation_depth, is_root_jesus, created_at, updated_at"
-    )
-    .order("generation_depth", { ascending: true });
+  const { data: subtreeRows, error: subtreeError } = await supabase.rpc(
+    "get_personal_subtree",
+    { p_root_id: typedProfile.id }
+  );
+
+  if (subtreeError) {
+    console.error("get_personal_subtree error:", subtreeError);
+  }
 
   const subtreeData = extractPersonalSubtree(
     typedProfile.id,
-    (allProfiles as Profile[]) ?? [typedProfile]
+    (subtreeRows as Profile[] | null) ?? [typedProfile]
   );
 
   const downlineCount = Math.max(0, subtreeData.nodes.length - 1);

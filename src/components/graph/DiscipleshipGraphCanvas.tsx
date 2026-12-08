@@ -47,6 +47,8 @@ export function DiscipleshipGraphCanvas({
   const [dimensions, setDimensions] = useState({ width: 800, height: 520 });
   const [searchQuery, setSearchQuery] = useState("");
   const [maxDepthFilter, setMaxDepthFilter] = useState<number | null>(null);
+  const [isCanvasVisible, setIsCanvasVisible] = useState(true);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   // The canvas follows the site theme. The sun/moon button overrides it until the site theme changes.
   const { theme } = useTheme();
   const [canvasOverride, setCanvasOverride] = useState<{
@@ -108,6 +110,34 @@ export function DiscipleshipGraphCanvas({
 
     updateSize();
     const observer = new ResizeObserver(updateSize);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Pause directional link particles when scrolled off-screen or reduced motion is preferred
+  useEffect(() => {
+    const media =
+      typeof window !== "undefined" && typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+    if (media) {
+      setPrefersReducedMotion(media.matches);
+      const onChange = () => setPrefersReducedMotion(media.matches);
+      media.addEventListener("change", onChange);
+      return () => media.removeEventListener("change", onChange);
+    }
+  }, []);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsCanvasVisible(entry.isIntersecting);
+      },
+      { threshold: 0.05 }
+    );
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
@@ -508,7 +538,7 @@ export function DiscipleshipGraphCanvas({
               { label: "All", value: null },
               { label: "Gen 1", value: 1 },
               { label: "Gen 2", value: 2 },
-              { label: "Gen 3+", value: 3 },
+              { label: "Up to Gen 3", value: 3 },
             ].map((pill) => {
               const active = maxDepthFilter === pill.value;
               return (
@@ -591,7 +621,9 @@ export function DiscipleshipGraphCanvas({
           enablePanInteraction={shouldAllowCanvasPan}
           linkColor={getLinkColor}
           linkWidth={getLinkWidth}
-          linkDirectionalParticles={2}
+          linkDirectionalParticles={
+            isCanvasVisible && !prefersReducedMotion ? 2 : 0
+          }
           linkDirectionalParticleWidth={2.2}
           linkDirectionalParticleSpeed={0.004}
           linkDirectionalParticleColor={getParticleColor}

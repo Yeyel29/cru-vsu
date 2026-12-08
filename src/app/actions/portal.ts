@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { getSessionProfile } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
 export interface ActionResult {
@@ -9,28 +10,10 @@ export interface ActionResult {
   message: string;
 }
 
-async function getCurrentUserProfile() {
-  const supabase = await createClient();
-  if (!supabase) return { supabase: null, user: null, profile: null };
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { supabase, user: null, profile: null };
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("auth_user_id", user.id)
-    .single();
-
-  return { supabase, user, profile };
-}
-
 export async function updateMyProfile(
   formData: FormData
 ): Promise<ActionResult> {
-  const { supabase, user, profile } = await getCurrentUserProfile();
+  const { supabase, user, profile } = await getSessionProfile();
   if (!supabase || !user || !profile) {
     return { success: false, message: "You must be signed in." };
   }
@@ -40,8 +23,32 @@ export async function updateMyProfile(
   const favoriteVerse = String(formData.get("favoriteVerse") ?? "").trim();
   const testimony = String(formData.get("testimony") ?? "").trim();
 
-  if (!fullName) {
-    return { success: false, message: "Full name cannot be empty." };
+  if (!fullName || fullName.length > 150) {
+    return {
+      success: false,
+      message: "Full name is required and must be 150 characters or fewer.",
+    };
+  }
+
+  if (collegeProgram.length > 150) {
+    return {
+      success: false,
+      message: "College program must be 150 characters or fewer.",
+    };
+  }
+
+  if (favoriteVerse.length > 120) {
+    return {
+      success: false,
+      message: "Favorite verse must be 120 characters or fewer.",
+    };
+  }
+
+  if (testimony.length > 2000) {
+    return {
+      success: false,
+      message: "Testimony must be 2,000 characters or fewer.",
+    };
   }
 
   const { error } = await supabase
@@ -56,6 +63,7 @@ export async function updateMyProfile(
     .eq("id", profile.id);
 
   if (error) {
+    console.error("updateMyProfile error:", error);
     return { success: false, message: "Failed to update profile." };
   }
 
@@ -67,12 +75,18 @@ export async function updateMyProfile(
 export async function requestDiscipler(
   formData: FormData
 ): Promise<ActionResult> {
-  const { supabase, user, profile } = await getCurrentUserProfile();
+  const { supabase, user, profile } = await getSessionProfile();
   if (!supabase || !user || !profile) {
     return { success: false, message: "You must be signed in." };
   }
 
   const preferredNotes = String(formData.get("preferredNotes") ?? "").trim();
+  if (preferredNotes.length > 1500) {
+    return {
+      success: false,
+      message: "Notes must be 1,500 characters or fewer.",
+    };
+  }
 
   const { error } = await supabase.from("mentorship_requests").insert({
     requester_id: profile.id,
@@ -81,6 +95,13 @@ export async function requestDiscipler(
   });
 
   if (error) {
+    if (error.code === "23505") {
+      return {
+        success: false,
+        message: "You already have a pending mentorship request under review.",
+      };
+    }
+    console.error("requestDiscipler error:", error);
     return {
       success: false,
       message: "Could not submit mentorship request. Please try again.",
@@ -97,12 +118,25 @@ export async function requestDiscipler(
 export async function applyAsDiscipler(
   formData: FormData
 ): Promise<ActionResult> {
-  const { supabase, user, profile } = await getCurrentUserProfile();
+  const { supabase, user, profile } = await getSessionProfile();
   if (!supabase || !user || !profile) {
     return { success: false, message: "You must be signed in." };
   }
 
+  if (profile.role === "discipler" || profile.role === "admin") {
+    return {
+      success: false,
+      message: "You are already a confirmed discipler.",
+    };
+  }
+
   const notes = String(formData.get("notes") ?? "").trim();
+  if (notes.length > 1500) {
+    return {
+      success: false,
+      message: "Application notes must be 1,500 characters or fewer.",
+    };
+  }
 
   const { error } = await supabase.from("discipler_applications").insert({
     applicant_id: profile.id,
@@ -111,6 +145,13 @@ export async function applyAsDiscipler(
   });
 
   if (error) {
+    if (error.code === "23505") {
+      return {
+        success: false,
+        message: "You already have a pending discipler application under review.",
+      };
+    }
+    console.error("applyAsDiscipler error:", error);
     return {
       success: false,
       message: "Could not submit discipler application. Please try again.",
@@ -128,7 +169,7 @@ export async function applyAsDiscipler(
 export async function addDiscipleToMyTree(
   formData: FormData
 ): Promise<ActionResult> {
-  const { supabase, user, profile } = await getCurrentUserProfile();
+  const { supabase, user, profile } = await getSessionProfile();
   if (!supabase || !user || !profile) {
     return { success: false, message: "You must be signed in." };
   }
@@ -145,8 +186,32 @@ export async function addDiscipleToMyTree(
   const favoriteVerse = String(formData.get("favoriteVerse") ?? "").trim();
   const testimony = String(formData.get("testimony") ?? "").trim();
 
-  if (!fullName || fullName.length < 2) {
-    return { success: false, message: "Please enter the disciple's name." };
+  if (!fullName || fullName.length < 2 || fullName.length > 150) {
+    return {
+      success: false,
+      message: "Please enter the disciple's name (2–150 characters).",
+    };
+  }
+
+  if (collegeProgram.length > 150) {
+    return {
+      success: false,
+      message: "College program must be 150 characters or fewer.",
+    };
+  }
+
+  if (favoriteVerse.length > 120) {
+    return {
+      success: false,
+      message: "Favorite verse must be 120 characters or fewer.",
+    };
+  }
+
+  if (testimony.length > 2000) {
+    return {
+      success: false,
+      message: "Note/testimony must be 2,000 characters or fewer.",
+    };
   }
 
   const { error } = await supabase.from("profiles").insert({
@@ -160,9 +225,10 @@ export async function addDiscipleToMyTree(
   });
 
   if (error) {
+    console.error("addDiscipleToMyTree error:", error);
     return {
       success: false,
-      message: `Could not add disciple: ${error.message}`,
+      message: "Could not add disciple right now. Please try again.",
     };
   }
 

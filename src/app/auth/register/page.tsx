@@ -29,48 +29,39 @@ export default function RegisterPage() {
       return;
     }
 
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        data: {
-          full_name: fullName.trim(),
-          college_program: collegeProgram.trim(),
+    let redirected = false;
+    try {
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: {
+            full_name: fullName.trim(),
+            college_program: collegeProgram.trim(),
+          },
         },
-      },
-    });
-
-    if (signUpError) {
-      setError(signUpError.message);
-      setLoading(false);
-      return;
-    }
-
-    if (data.user && data.session) {
-      // Create their public.profiles row right away
-      const { error: profileError } = await supabase.from("profiles").insert({
-        auth_user_id: data.user.id,
-        full_name: fullName.trim(),
-        college_program: collegeProgram.trim() || null,
-        role: "disciple",
-        generation_depth: 1,
       });
 
-      if (profileError) {
-        setError(
-          "Account created, but we could not initialize your profile. Please sign in to retry."
-        );
-        setLoading(false);
+      if (signUpError) {
+        setError(signUpError.message);
         return;
       }
 
-      router.push("/dashboard");
-      router.refresh();
-      return;
-    }
+      if (data.user && data.session) {
+        redirected = true;
+        router.push("/dashboard");
+        router.refresh();
+        return;
+      }
 
-    setNeedsEmailConfirm(true);
-    setLoading(false);
+      setNeedsEmailConfirm(true);
+    } catch {
+      setError("Network error while creating your account. Please try again.");
+    } finally {
+      if (!redirected) {
+        setLoading(false);
+      }
+    }
   };
 
   return (
